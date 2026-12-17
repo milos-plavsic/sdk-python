@@ -84,12 +84,14 @@ jobs:
           )"
           PROMPT="$PROMPT"$'\n\nUSER TASK:\n'"$TASK"
           copilot -p "$PROMPT" \
+            --available-tools='bash,create,edit,view,grep,glob' \
             --allow-tool='shell(git:*)' \
             --allow-tool='shell(python:*)' \
             --allow-tool='shell(python3:*)' \
             --allow-tool=write \
-            --allow-tool=edit \
-            --allow-tool=view \
+            --deny-tool='shell(git push)' \
+            --deny-tool='shell(git commit)' \
+            --deny-tool='shell(gh)' \
             --no-ask-user
 
       - name: Independently rerun the repository verification suite

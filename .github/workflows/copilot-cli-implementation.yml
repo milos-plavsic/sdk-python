@@ -58,6 +58,10 @@ jobs:
           test -n "$TASK"
           printf '%s\n' 'unset GITHUB_TOKEN COPILOT_GITHUB_TOKEN GH_TOKEN' > "$BASH_ENV"
           chmod 400 "$BASH_ENV"
+          if ! BASH_ENV="$BASH_ENV" bash -c 'test -z "${GITHUB_TOKEN:-}" && test -z "${COPILOT_GITHUB_TOKEN:-}" && test -z "${GH_TOKEN:-}"'; then
+            echo "Shell token sanitization failed." >&2
+            exit 1
+          fi
           PROMPT="$(cat <<'PROMPT'
           You are the implementation agent for this Python SDK repository.
 

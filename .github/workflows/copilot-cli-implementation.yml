@@ -65,7 +65,7 @@ jobs:
           Work only on the user-requested task. Inspect relevant code and tests
           before editing. Make the smallest complete, maintainable change.
           Add regression tests where applicable. Do not modify existing CI or
-          release workflows, Dependabot configuration, or this agent policy.
+          release workflows, Dependabot configuration, AGENTS.md, or this agent policy.
           Do not weaken tests, checks, dependency pins, authentication, or
           authorization. Do not access secrets, print environment variables,
           commit, push, create PRs, or attempt to change repository settings.

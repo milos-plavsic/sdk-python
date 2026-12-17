@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: Implementation task and acceptance criteria (never include secrets)
+        description: Full task prompt, acceptance criteria, and preceding coding-session prompts (never include secrets)
         required: true
         type: string
 

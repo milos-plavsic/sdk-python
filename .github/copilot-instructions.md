@@ -8,7 +8,7 @@ These instructions apply to the manually dispatched GitHub Actions Copilot CLI a
 - Never reveal, print, copy, or transmit credentials, tokens, environment variables, or secret values.
 - The implementation job has read-only repository permissions. Do not attempt to obtain or use write credentials.
 - Do not commit, push, create pull requests, merge, or change repository settings. The separate publisher job handles the narrow write operations.
-- Do not modify `.github/workflows/**`, `.github/dependabot.yml`, or this file. The workflow enforces this restriction.
+- Do not modify `.github/workflows/**`, `.github/dependabot.yml`, `.github/copilot-instructions.md`, or `AGENTS.md`. The workflow enforces this restriction.
 
 ## Engineering standards
 - Inspect the existing architecture, relevant tests, and project conventions before editing.

@@ -146,7 +146,7 @@ jobs:
           git apply --check "$PATCH"
           git apply "$PATCH"
           git diff --check
-          if git diff --name-only | grep -E '^\.github/workflows/|^\.github/dependabot\.yml$|^\.github/copilot-instructions\.md$'; then
+          if git diff --name-only | grep -E '^\.github/workflows/|^\.github/dependabot\.yml$|^\.github/copilot-instructions\.md$|^AGENTS\.md$'; then
             echo "Protected automation policy files cannot be changed by this agent." >&2
             exit 1
           fi

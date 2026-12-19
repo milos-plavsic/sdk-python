@@ -51,27 +51,69 @@ jobs:
         with:
           python-version: '3.13.12'
 
-      - name: Install pinned Copilot CLI
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - name: Install and verify pinned Copilot CLI
         run: |
           set -euo pipefail
           ARCHIVE="$RUNNER_TEMP/copilot-linux-x64-v1.0.128.tar.gz"
           curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
             https://github.com/github/copilot-cli/releases/download/v1.0.128/copilot-linux-x64.tar.gz \
             --output "$ARCHIVE"
+          printf '%s  %s\n' \
+            '9447e637f62009e9147de6708f147a90104d61bbc1fc8a1ace9de5bea32922db' \
+            "$ARCHIVE" | sha256sum --check --status
+          tar -tzf "$ARCHIVE" >/dev/null
+          mkdir -p "$RUNNER_TEMP/copilot-bin"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/copilot-bin"
+          COPILOT_BIN="$RUNNER_TEMP/copilot-bin/copilot"
+          test -f "$COPILOT_BIN" && test -x "$COPILOT_BIN"
+          chmod 0500 "$COPILOT_BIN"
+          COPILOT_VERSION="$("$COPILOT_BIN" --version)"
+          printf '%s\n' "$COPILOT_VERSION"
+          case "$COPILOT_VERSION" in
+            *1.0.128*) ;;
+            *) echo "Unexpected Copilot CLI version: $COPILOT_VERSION" >&2; exit 1 ;;
+          esac
+          "$COPILOT_BIN" --help > "$RUNNER_TEMP/copilot-cli-help.txt"
+          for required_flag in --silent --available-tools --allow-tool --deny-tool --no-ask-user; do
+            if ! grep -F -- "$required_flag" "$RUNNER_TEMP/copilot-cli-help.txt" >/dev/null; then
+              echo "Pinned Copilot CLI does not advertise required option: $required_flag" >&2
+              exit 1
+            fi
+          done
+          echo "$RUNNER_TEMP/copilot-bin" >> "$GITHUB_PATH"
+          echo "Pinned Copilot CLI version and required tool-policy flags verified."
+
+      - name: Implement the requested task
+        env:
+          GITHUB_TOKEN: \${{ github.token }}
+          COPILOT_AUTO_UPDATE: 'false'
+          TASK: \${{ inputs.task }}
+        run: |
+          set -euo pipefail
+          REPORT="$RUNNER_TEMP/copilot-report.md"
+          DIAGNOSTICS="$RUNNER_TEMP/copilot-diagnostics.log"
+          : > "$REPORT"
+          : > "$DIAGNOSTICS"
+          test -n "$TASK"
+          COPILOT_BIN="$RUNNER_TEMP/copilot-bin/copilot"
+          test -x "$COPILOT_BIN"
+
+          # Keep the CLI credential store outside the workspace, with restrictive
+          # permissions, and remove it when the implementation step exits.
           COPILOT_HOME="$RUNNER_TEMP/copilot-auth"
           install -d -m 0700 "$COPILOT_HOME"
           trap 'rm -rf -- "$COPILOT_HOME"' EXIT
-          # Feed the token through stdin; neither the login process nor the agent
-          # process receives GitHub token values in its environment.
+
+          # The GitHub token is supplied only to copilot login over stdin. The
+          # login process and later agent process receive no token environment
+          # variables. The agent's file tools are denied access to COPILOT_HOME.
           if ! printf '%s' "$GITHUB_TOKEN" | env \
             -u GITHUB_TOKEN \
             -u COPILOT_GITHUB_TOKEN \
             -u GH_TOKEN \
             -u ACTIONS_RUNTIME_TOKEN \
             -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
-            COPILOT_HOME="$COPILOT_HOME" copilot login --with-token \
+            COPILOT_HOME="$COPILOT_HOME" "$COPILOT_BIN" login --with-token \
             > "$RUNNER_TEMP/copilot-login.log" 2>&1; then
             echo "Copilot CLI authentication failed." >&2
             exit 1
@@ -79,6 +121,7 @@ jobs:
           unset GITHUB_TOKEN COPILOT_GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN
           find "$COPILOT_HOME" -type d -exec chmod 0700 {} +
           find "$COPILOT_HOME" -type f -exec chmod 0600 {} +
+
           PROMPT="$(cat <<'PROMPT'
           You are the implementation agent for this Python SDK repository.
 
@@ -90,10 +133,9 @@ jobs:
           before editing. Make the smallest complete, maintainable change.
           Do not modify .github/**, scripts/**, tests/**, pyproject.toml, requirements*.txt,
           generator.json, .gitignore, AGENTS.md, or any test/build/lint/type-check
-          configuration. These are immutable trusted
-          verification inputs in this automated run; report any required change for
-          a separate human-reviewed PR. Do not add sitecustomize.py,
-          usercustomize.py, conftest.py, or .pth files.
+          configuration. These are immutable trusted verification inputs in this
+          automated run; report any required change for a separate human-reviewed PR.
+          Do not add sitecustomize.py, usercustomize.py, conftest.py, or .pth files.
           Do not weaken tests, checks, dependency pins, authentication, or
           authorization. Do not access secrets, print environment variables,
           commit, push, create PRs, or attempt to change repository settings.
@@ -111,15 +153,15 @@ jobs:
           PROMPT
           )"
           PROMPT="$PROMPT"$'\n\nUSER TASK:\n'"$TASK"
+
           if env \
             -u GITHUB_TOKEN \
             -u COPILOT_GITHUB_TOKEN \
             -u GH_TOKEN \
             -u ACTIONS_RUNTIME_TOKEN \
             -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
-            COPILOT_HOME="$COPILOT_HOME" copilot -p "$PROMPT" \
+            COPILOT_HOME="$COPILOT_HOME" "$COPILOT_BIN" -p "$PROMPT" \
             --silent \
-            --no-bash-env \
             --available-tools='create,edit,view,grep,glob' \
             --allow-tool=write \
             --deny-tool="read($COPILOT_HOME)" \
@@ -127,12 +169,12 @@ jobs:
             --no-ask-user \
             > "$REPORT" 2> "$DIAGNOSTICS"; then
             if [[ ! -s "$REPORT" ]]; then
-              printf '%s\n' 'Copilot CLI completed without a final response.' >> "$DIAGNOSTICS"
+              echo "Copilot CLI completed without a final response." >> "$DIAGNOSTICS"
               exit 1
             fi
           else
             copilot_status=$?
-            printf 'Copilot CLI exited with status %s.\n' "$copilot_status" >> "$DIAGNOSTICS"
+            echo "Copilot CLI exited with status $copilot_status." >> "$DIAGNOSTICS"
             exit "$copilot_status"
           fi
 

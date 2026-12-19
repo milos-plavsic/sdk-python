@@ -107,6 +107,8 @@ def test_all_shard_reports_must_cover_exact_inventory(tmp_path: Path) -> None:
         )
     assert validate_all_reports(output / "coverage.json", reports)["changed_files"] == 3
     first_report = reports / "review-001.md"
-    first_report.write_text(first_report.read_text().replace(tick + "alpha.txt" + tick, tick + "wrong.txt" + tick))
+    replacement = tick + "alpha.txt" + tick
+    incorrect = tick + "wrong.txt" + tick
+    first_report.write_text(first_report.read_text().replace(replacement, incorrect))
     with pytest.raises(ReviewInputError, match="coverage"):
         validate_all_reports(output / "coverage.json", reports)

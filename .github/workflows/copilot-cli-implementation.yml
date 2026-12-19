@@ -74,7 +74,7 @@ jobs:
           # Prove the pinned scanner detects a synthetic AWS-shaped key before use.
           SMOKE_DIR="$RUNNER_TEMP/gitleaks-smoke"
           mkdir -p "$SMOKE_DIR"
-          SAMPLE_KEY="$(openssl rand -hex 8 | tr '[:lower:]' '[:upper:]')"
+          SAMPLE_KEY="$(python3 -c 'import secrets; chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; print("".join(secrets.choice(chars) for _ in range(16)))')"
           printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
           set +e
           "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR" > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
@@ -235,7 +235,7 @@ jobs:
           # Prove the pinned scanner detects a synthetic AWS-shaped key before use.
           SMOKE_DIR="$RUNNER_TEMP/gitleaks-smoke"
           mkdir -p "$SMOKE_DIR"
-          SAMPLE_KEY="$(openssl rand -hex 8 | tr '[:lower:]' '[:upper:]')"
+          SAMPLE_KEY="$(python3 -c 'import secrets; chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; print("".join(secrets.choice(chars) for _ in range(16)))')"
           printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
           set +e
           "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR" > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1

@@ -219,7 +219,7 @@ jobs:
                   if not path_raw:
                       if index + 1 >= len(tokens):
                           raise SystemExit("Git returned an incomplete rename record in the diff summary.")
-                      index += 1  # Old path; the PR files API uses the destination filename.
+                      index += 1  # Old path; the comparison metadata uses the destination filename.
                       path_raw = tokens[index]
                       index += 1
                   try:
@@ -232,14 +232,14 @@ jobs:
 
               if len(rows) != len(file_items):
                   raise SystemExit(
-                      f"Diff file count mismatch: GitHub reports {len(file_items)} changed files, "
+                      f"Diff file count mismatch: the comparison metadata reports {len(file_items)} changed files, "
                       f"but the downloaded diff contains {len(rows)} parsable file records."
                   )
               seen: set[str] = set()
               for filename, added, deleted in rows:
                   item = expected.get(filename)
                   if item is None:
-                      raise SystemExit(f"Downloaded diff contains a file absent from the PR files API: {filename!r}.")
+                      raise SystemExit(f"Downloaded diff contains a file absent from the pinned comparison metadata: {filename!r}.")
                   if filename in seen:
                       raise SystemExit(f"Downloaded diff contains a duplicate file record: {filename!r}.")
                   seen.add(filename)
@@ -259,7 +259,7 @@ jobs:
                               f"GitHub metadata {item['additions']}/{item['deletions']}."
                           )
               if seen != set(expected):
-                  raise SystemExit("The downloaded diff does not cover every file returned by the PR files API.")
+                  raise SystemExit("The downloaded diff does not cover every file returned by the comparison metadata.")
 
           initial = validate_pr(request(api_root, "application/vnd.github+json"))
           comparison, file_items = fetch_complete_comparison()

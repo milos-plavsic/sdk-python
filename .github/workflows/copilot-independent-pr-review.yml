@@ -119,8 +119,15 @@ jobs:
 
           initial_head = initial["head"]["sha"].lower()
           final_head = final["head"]["sha"].lower()
-          if initial_head != final_head or not diff.startswith(b"diff --git "):
-              raise SystemExit("PR changed while its diff was being downloaded, or GitHub returned an empty/non-diff response.")
+          initial_base = initial["base"]["sha"].lower()
+          final_base = final["base"]["sha"].lower()
+          if (
+              initial_head != final_head
+              or initial_base != final_base
+              or not re.fullmatch(r"[0-9a-f]{40}", final_base)
+              or not diff.startswith(b"diff --git ")
+          ):
+              raise SystemExit("PR head/base changed while its diff was being downloaded, or GitHub returned an empty/non-diff response.")
 
           context = {
               "repository": repository,
@@ -222,11 +229,28 @@ jobs:
           PROMPT
           )"
 
-          if copilot -p "$PROMPT"             --silent             --no-auto-update             --secret-env-vars='GITHUB_TOKEN,COPILOT_GITHUB_TOKEN,GH_TOKEN'             --available-tools='view,grep,glob'             --no-ask-user             > "$REPORT" 2> "$DIAGNOSTICS"; then
+          if copilot -p "$PROMPT" \
+            --silent \
+            --no-auto-update \
+            --secret-env-vars='GITHUB_TOKEN,COPILOT_GITHUB_TOKEN,GH_TOKEN' \
+            --available-tools='view,grep,glob' \
+            --no-ask-user \
+            > "$REPORT" 2> "$DIAGNOSTICS"; then
             if [[ ! -s "$REPORT" ]]; then
               printf '%s\n' 'Copilot returned an empty review report.' >> "$DIAGNOSTICS"
               exit 1
             fi
+            for heading in \
+              '# Independent Copilot Security Review' \
+              '## Findings' \
+              '## Control assessment' \
+              '## Verification boundaries' \
+              '## Final recommendation'; do
+              if ! grep -Fq "$heading" "$REPORT"; then
+                printf 'Copilot report is missing required section: %s\n' "$heading" >> "$DIAGNOSTICS"
+                exit 1
+              fi
+            done
           else
             copilot_status=$?
             printf 'Copilot CLI exited with status %s.\n' "$copilot_status" >> "$DIAGNOSTICS"
@@ -237,8 +261,8 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          if ! git diff --quiet; then
-            echo "Read-only reviewer unexpectedly modified tracked files." >&2
+          if ! git diff --quiet || ! git diff --cached --quiet; then
+            echo "Read-only reviewer unexpectedly modified or staged tracked files." >&2
             exit 1
           fi
           unexpected="$(git status --porcelain --untracked-files=all -- . ':(exclude).copilot-review-input/**')"

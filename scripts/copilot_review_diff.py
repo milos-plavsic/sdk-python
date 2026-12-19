@@ -329,6 +329,62 @@ def validate_all_reports(coverage_path: Path, reports_dir: Path) -> dict[str, An
     }
 
 
+def validate_final_report(
+    report_path: Path,
+    expected_pr: str,
+    expected_head: str,
+    expected_count: str,
+) -> dict[str, str]:
+    """Require exact report identity fields from the pinned review context."""
+    if not report_path.is_file() or report_path.is_symlink():
+        raise ReviewInputError("Missing or unsafe final review report.")
+    if not re.fullmatch(r"[1-9][0-9]*", expected_pr):
+        raise ReviewInputError("Expected PR number is invalid.")
+    if not re.fullmatch(r"[0-9a-f]{40}", expected_head):
+        raise ReviewInputError("Expected head SHA is invalid.")
+    if not re.fullmatch(r"[1-9][0-9]*", expected_count):
+        raise ReviewInputError("Expected changed-file count is invalid.")
+
+    report = report_path.read_text(encoding="utf-8")
+    required_headings = (
+        "# Independent Copilot Security Review",
+        "## Findings",
+        "## Shard coverage",
+        "## Cross-file assessment",
+        "## Control assessment",
+        "## Verification boundaries",
+        "## Final recommendation",
+    )
+    for heading in required_headings:
+        if heading not in report:
+            raise ReviewInputError(f"Final report is missing required section {heading!r}.")
+
+    fields = {
+        "pr_number": re.findall(r"(?m)^- PR number: ([1-9][0-9]*)$", report),
+        "head_sha": re.findall(r"(?m)^- Exact head SHA: \x60([0-9a-f]{40})\x60$", report),
+        "changed_files": re.findall(r"(?m)^- Changed files: ([1-9][0-9]*)$", report),
+    }
+    expected = {
+        "pr_number": [expected_pr],
+        "head_sha": [expected_head],
+        "changed_files": [expected_count],
+    }
+    if fields != expected:
+        raise ReviewInputError(
+            "Final review report identity fields do not exactly match the pinned PR metadata."
+        )
+    if not re.search(
+        r"(?m)^- Overall verdict: (?:APPROVE|APPROVE WITH NOTES|REQUEST CHANGES|INCONCLUSIVE)$",
+        report,
+    ):
+        raise ReviewInputError("Final review report has no valid overall verdict.")
+    return {
+        "pr_number": expected_pr,
+        "head_sha": expected_head,
+        "changed_files": expected_count,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -348,6 +404,11 @@ def main() -> None:
     validate = subparsers.add_parser("validate")
     validate.add_argument("--coverage", type=Path, required=True)
     validate.add_argument("--reports-dir", type=Path, required=True)
+    final_report = subparsers.add_parser("validate-final")
+    final_report.add_argument("--report", type=Path, required=True)
+    final_report.add_argument("--pr-number", required=True)
+    final_report.add_argument("--head-sha", required=True)
+    final_report.add_argument("--changed-files", required=True)
     args = parser.parse_args()
     try:
         if args.command == "inventory":
@@ -376,6 +437,14 @@ def main() -> None:
                 raise ReviewInputError("Shard manifest has no filename list.")
             validate_shard_report(args.report, manifest["filenames"])
             print(json.dumps({"validated_files": len(manifest["filenames"])}, sort_keys=True))
+        elif args.command == "validate-final":
+            result = validate_final_report(
+                args.report,
+                args.pr_number,
+                args.head_sha,
+                args.changed_files,
+            )
+            print(json.dumps(result, sort_keys=True))
         else:
             print(json.dumps(validate_all_reports(args.coverage, args.reports_dir), sort_keys=True))
     except (OSError, json.JSONDecodeError, ReviewInputError) as exc:

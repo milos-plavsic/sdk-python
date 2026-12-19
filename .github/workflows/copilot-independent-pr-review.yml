@@ -382,6 +382,27 @@ jobs:
           PROMPT
           )"
 
+          validate_report() {
+            local report_path="$1"
+            local heading
+            if [[ ! -s "$report_path" ]]; then
+              echo "Copilot returned an empty review report." >> "$DIAGNOSTICS"
+              return 1
+            fi
+            for heading in \
+              '# Independent Copilot Security Review' \
+              '## Findings' \
+              '## Control assessment' \
+              '## Verification boundaries' \
+              '## Final recommendation'; do
+              if ! grep -Fq -- "$heading" "$report_path"; then
+                echo "Copilot report is missing required section: $heading" >> "$DIAGNOSTICS"
+                return 1
+              fi
+            done
+            return 0
+          }
+
           if copilot -p "$PROMPT" \
             --silent \
             --no-auto-update \
@@ -391,24 +412,38 @@ jobs:
             --agent=code-review \
             --no-ask-user \
             > "$REPORT" 2> "$DIAGNOSTICS"; then
-            if [[ ! -s "$REPORT" ]]; then
-              printf '%s\n' 'Copilot returned an empty review report.' >> "$DIAGNOSTICS"
-              exit 1
-            fi
-            for heading in \
-              '# Independent Copilot Security Review' \
-              '## Findings' \
-              '## Control assessment' \
-              '## Verification boundaries' \
-              '## Final recommendation'; do
-              if ! grep -Fq "$heading" "$REPORT"; then
-                printf 'Copilot report is missing required section: %s\n' "$heading" >> "$DIAGNOSTICS"
-                exit 1
+            if ! validate_report "$REPORT"; then
+              echo "First Copilot response did not satisfy the report schema; retrying once without the built-in summary agent." >> "$DIAGNOSTICS"
+              REPAIR_PROMPT="$PROMPT"
+              REPAIR_PROMPT+=$'\n\n'
+              REPAIR_PROMPT+="The previous response did not comply with the mandatory report schema. Re-read the exact pinned diff and trusted base. Conduct the independent review again."
+              REPAIR_PROMPT+=$'\n'
+              REPAIR_PROMPT+="Do not return a one-line verdict or short summary. Emit every required heading and the full evidence-based report, even when there are no findings."
+              REPAIR_PROMPT+=$'\n'
+              REPAIR_PROMPT+="Under Findings, explicitly write No actionable findings found when appropriate. Assess every control area with PASS, CONCERN, or NOT VERIFIED and explain its evidence boundary."
+              REPAIR_PROMPT+=$'\n'
+              REPAIR_PROMPT+="State the exact PR number and head SHA from the pinned context. Do not invent evidence or claim execution that did not happen. Keep all original read-only restrictions."
+              if copilot -p "$REPAIR_PROMPT" \
+                --silent \
+                --no-auto-update \
+                --secret-env-vars='GITHUB_TOKEN,COPILOT_GITHUB_TOKEN,GH_TOKEN' \
+                --available-tools='view,grep,glob' \
+                --allow-tool=read \
+                --no-ask-user \
+                > "$REPORT" 2>> "$DIAGNOSTICS"; then
+                if ! validate_report "$REPORT"; then
+                  echo "Second Copilot response also failed the mandatory report schema." >> "$DIAGNOSTICS"
+                  exit 1
+                fi
+              else
+                copilot_status=$?
+                echo "Copilot CLI retry exited with status $copilot_status." >> "$DIAGNOSTICS"
+                exit "$copilot_status"
               fi
-            done
+            fi
           else
             copilot_status=$?
-            printf 'Copilot CLI exited with status %s.\n' "$copilot_status" >> "$DIAGNOSTICS"
+            echo "Copilot CLI exited with status $copilot_status." >> "$DIAGNOSTICS"
             exit "$copilot_status"
           fi
 

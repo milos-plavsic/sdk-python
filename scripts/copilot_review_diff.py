@@ -57,9 +57,11 @@ def parse_numstat(diff: bytes) -> list[dict[str, Any]]:
         if len(fields) != 3:
             raise ReviewInputError("Git returned an invalid NUL-delimited numstat record.")
         added_raw, deleted_raw, path_raw = fields
+        previous_filename = None
         if not path_raw:
             if index + 1 >= len(tokens):
                 raise ReviewInputError("Git returned an incomplete rename record.")
+            previous_filename = _decode_path(tokens[index])
             index += 1
             path_raw = tokens[index]
             index += 1
@@ -71,7 +73,14 @@ def parse_numstat(diff: bytes) -> list[dict[str, Any]]:
             raise ReviewInputError("Git returned invalid addition/deletion counts.") from exc
         if (added is None) != (deleted is None):
             raise ReviewInputError(f"Inconsistent binary line counts for {filename!r}.")
-        rows.append({"filename": filename, "additions": added, "deletions": deleted})
+        rows.append(
+            {
+                "filename": filename,
+                "additions": added,
+                "deletions": deleted,
+                "previous_filename": previous_filename,
+            }
+        )
     return rows
 
 
@@ -81,6 +90,35 @@ def split_file_blocks(diff: bytes) -> list[bytes]:
     if not blocks or any(not block.startswith(b"diff --git ") for block in blocks):
         raise ReviewInputError("The diff could not be divided into complete per-file patches.")
     return blocks
+
+
+def inventory_from_diff(diff: bytes) -> list[dict[str, Any]]:
+    """Derive file paths and line counts from a Git-generated exact-commit diff."""
+    blocks = split_file_blocks(diff)
+    rows = parse_numstat(diff)
+    if len(blocks) != len(rows):
+        raise ReviewInputError(
+            f"Git diff block/numstat mismatch: blocks={len(blocks)}, records={len(rows)}."
+        )
+
+    inventory: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in rows:
+        filename = row["filename"]
+        if filename in seen:
+            raise ReviewInputError(f"Git diff contains a duplicate filename: {filename!r}.")
+        seen.add(filename)
+        additions = row["additions"]
+        deletions = row["deletions"]
+        inventory.append(
+            {
+                "filename": filename,
+                "additions": 0 if additions is None else additions,
+                "deletions": 0 if deletions is None else deletions,
+                "previous_filename": row["previous_filename"],
+            }
+        )
+    return inventory
 
 
 def validate_inventory_and_diff(
@@ -133,12 +171,13 @@ def validate_inventory_and_diff(
             )
         if filename in used:
             raise ReviewInputError(f"Diff contains a duplicate file record: {filename!r}.")
-        header = block.splitlines()[0]
-        source = row_item.get("previous_filename") or filename
-        expected_header = f"diff --git a/{source} b/{filename}".encode()
-        if header != expected_header:
+        # Git's NUL-delimited numstat parser is the authoritative path decoder.
+        # Raw headers use Git C-quoting for valid names containing quotes/backslashes.
+        if row_item.get("previous_filename") != row.get("previous_filename"):
             raise ReviewInputError(
-                f"Diff header does not match the pinned filename inventory for {filename!r}."
+                f"Rename source mismatch for {filename!r}: "
+                f"diff={row.get('previous_filename')!r}, "
+                f"inventory={row_item.get('previous_filename')!r}."
             )
         additions, deletions = row["additions"], row["deletions"]
         if additions is None:
@@ -293,6 +332,9 @@ def validate_all_reports(coverage_path: Path, reports_dir: Path) -> dict[str, An
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
+    inventory_parser = subparsers.add_parser("inventory")
+    inventory_parser.add_argument("--diff", type=Path, required=True)
+    inventory_parser.add_argument("--output", type=Path, required=True)
     build = subparsers.add_parser("build")
     build.add_argument("--diff", type=Path, required=True)
     build.add_argument("--inventory", type=Path, required=True)
@@ -308,10 +350,17 @@ def main() -> None:
     validate.add_argument("--reports-dir", type=Path, required=True)
     args = parser.parse_args()
     try:
-        if args.command == "build":
+        if args.command == "inventory":
+            inventory = inventory_from_diff(args.diff.read_bytes())
+            args.output.write_text(
+                json.dumps(inventory, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            print(json.dumps({"changed_files": len(inventory)}, sort_keys=True))
+        elif args.command == "build":
             inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
             if not isinstance(inventory, list):
-                raise ReviewInputError("The GitHub file inventory must be a JSON array.")
+                raise ReviewInputError("The derived Git inventory must be a JSON array.")
             coverage = build_shards(
                 args.diff.read_bytes(),
                 inventory,

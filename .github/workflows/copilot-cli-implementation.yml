@@ -95,16 +95,16 @@ jobs:
           authorization. Do not access secrets, print environment variables,
           commit, push, create PRs, or attempt to change repository settings.
 
-          Run the repository's full verification command:
-            python scripts/check.py --artifacts "$RUNNER_TEMP/copilot-verification-artifacts"
-
-          If verification fails because of a code defect, diagnose and correct it.
-          Make no more than three correction passes, rerunning the relevant failed
-          checks after each pass. If an environmental or unrelated baseline
-          failure remains, report it accurately; never suppress or misrepresent it.
+          This is an implementation-only job. Do not execute project code, tests,
+          build scripts, linters, type checkers, package managers, or repository
+          verification scripts. The trusted verifier runs separately from the
+          exact recorded base commit in a job with no GitHub token permissions.
+          You may inspect tests and source statically, but do not claim that tests
+          or checks passed. State explicitly that authoritative verification is
+          pending the separate trusted verification job.
 
           Finish with a concise report covering changed files, design decisions,
-          tests and exact results, remaining risks, and any checks not run.
+          remaining risks, and the fact that authoritative checks were not run here.
           PROMPT
           )"
           PROMPT="$PROMPT"$'\n\nUSER TASK:\n'"$TASK"
@@ -113,7 +113,6 @@ jobs:
             --secret-env-vars='GITHUB_TOKEN,COPILOT_GITHUB_TOKEN,GH_TOKEN,ACTIONS_RUNTIME_TOKEN,ACTIONS_ID_TOKEN_REQUEST_TOKEN' \
             --available-tools='bash,create,edit,view,grep,glob' \
             --allow-tool='shell(git:*)' \
-            --allow-tool='shell(python scripts/check.py:*)' \
             --allow-tool=write \
             --deny-tool='shell(git push)' \
             --deny-tool='shell(git commit)' \
@@ -129,24 +128,6 @@ jobs:
             printf 'Copilot CLI exited with status %s.\n' "$copilot_status" >> "$DIAGNOSTICS"
             exit "$copilot_status"
           fi
-
-      - name: Independently rerun the repository verification suite
-        run: |
-          set -euo pipefail
-          python scripts/check.py --artifacts "$RUNNER_TEMP/sdk-python-verification" 2>&1 | tee "$RUNNER_TEMP/sdk-python-verification.log"
-
-      - name: Upload implementation and verification evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: copilot-evidence-${{ github.run_id }}
-          path: |
-            ${{ runner.temp }}/copilot-report.md
-            ${{ runner.temp }}/copilot-diagnostics.log
-            ${{ runner.temp }}/sdk-python-verification.log
-            ${{ runner.temp }}/sdk-python-verification/
-          if-no-files-found: warn
-          retention-days: 7
 
       - name: Export implementation patch
         run: |

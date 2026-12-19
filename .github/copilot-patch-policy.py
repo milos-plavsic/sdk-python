@@ -56,7 +56,21 @@ def reject(message: str) -> None:
     raise SystemExit(1)
 
 
+def reject_ignored_untracked() -> None:
+    ignored = subprocess.check_output(
+        ["git", "ls-files", "--others", "--ignored", "--exclude-standard", "-z"]
+    )
+    ignored_paths = [path for path in ignored.split(b"\\0") if path]
+    if ignored_paths:
+        reject(
+            f"workspace contains {len(ignored_paths)} ignored untracked path(s); "
+            "ignored files are not eligible for verification or publication."
+        )
+
+
 def changed_paths(base_sha: str) -> list[tuple[str, str, str]]:
+    # Refuse hidden workspace state before intent-to-add stages normal new files.
+    reject_ignored_untracked()
     # Include new, otherwise-untracked files in the raw Git diff.
     subprocess.run(
         ["git", "add", "-N", "--", "."],

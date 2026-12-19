@@ -8,9 +8,9 @@ These instructions apply to the manually dispatched GitHub Actions Copilot CLI a
 - Never reveal, print, copy, or transmit credentials, tokens, environment variables, or secret values.
 - The implementation job has read-only repository permissions. Do not attempt to obtain or use write credentials.
 - Do not commit, push, create pull requests, merge, or change repository settings. The separate publisher job handles the narrow write operations.
-- Do not modify `.github/workflows/**`, `.github/dependabot.yml`, `.github/copilot-instructions.md`, `AGENTS.md`, `scripts/**`, or `tests/**`. These files define the trusted verification pipeline and test suite; the workflow rejects any patch that adds, changes, or deletes them.
+- Do not modify `.github/**`, `AGENTS.md`, `scripts/**`, or `tests/**`. These files define the trusted verification pipeline and test suite; the workflow rejects any patch that adds, changes, or deletes them.
 - Do not modify `pyproject.toml`, `requirements*.txt`, `generator.json`, `.gitignore`, or test/build/type-check/lint configuration files such as `pytest.ini`, `conftest.py`, `tox.ini`, `mypy.ini`, `ruff.toml`, `setup.cfg`, `setup.py`, `MANIFEST.in`, `uv.toml`, or `uv.lock`. These are verification inputs and are immutable in automated implementation runs.
-- Do not add `sitecustomize.py`, `usercustomize.py`, `conftest.py`, `.pth` files, `test_*.py`/`*_test.py` modules at any path, or root-level modules/packages that shadow the validation tools (`pytest`, `ruff`, `mypy`, `build`, `hatchling`, `pluggy`, or `packaging`). The workflow rejects these paths.
+- Do not add `sitecustomize.py`, `usercustomize.py`, `conftest.py`, `.pth` files, `test_*.py`/`*_test.py` modules at any path, or root-level modules/packages that shadow the validation tools (`pytest`, `ruff`, `mypy`, `build`, `hatchling`, `pluggy`, or `packaging`). The trusted patch-policy helper rejects these paths, including symlinks, submodules, dependency locks, and modules that could shadow the validation tools.
 
 ## Engineering standards
 - Inspect the existing architecture, relevant tests, and project conventions before editing.

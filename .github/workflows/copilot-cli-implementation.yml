@@ -52,6 +52,8 @@ jobs:
           python-version: '3.13.12'
 
       - name: Install pinned Copilot CLI
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           ARCHIVE="$RUNNER_TEMP/copilot-linux-x64-v1.0.128.tar.gz"

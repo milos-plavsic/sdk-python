@@ -71,6 +71,22 @@ jobs:
           chmod 0500 "$RUNNER_TEMP/gitleaks"
           "$RUNNER_TEMP/gitleaks" version
 
+          # Prove the pinned scanner detects a synthetic AWS-shaped key before use.
+          SMOKE_DIR="$RUNNER_TEMP/gitleaks-smoke"
+          mkdir -p "$SMOKE_DIR"
+          SAMPLE_KEY="$(openssl rand -hex 8 | tr '[:lower:]' '[:upper:]')"
+          printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
+          set +e
+          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR" > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
+          SMOKE_STATUS=$?
+          set -e
+          rm -rf "$SMOKE_DIR"
+          if [[ "$SMOKE_STATUS" -ne 97 ]]; then
+            echo "Gitleaks scanner self-test failed; public artifact publication is disabled." >&2
+            exit 1
+          fi
+          echo "Gitleaks scanner self-test passed."
+
       - name: Implement the requested task
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -215,6 +231,22 @@ jobs:
           tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP" gitleaks
           chmod 0500 "$RUNNER_TEMP/gitleaks"
           "$RUNNER_TEMP/gitleaks" version
+
+          # Prove the pinned scanner detects a synthetic AWS-shaped key before use.
+          SMOKE_DIR="$RUNNER_TEMP/gitleaks-smoke"
+          mkdir -p "$SMOKE_DIR"
+          SAMPLE_KEY="$(openssl rand -hex 8 | tr '[:lower:]' '[:upper:]')"
+          printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
+          set +e
+          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR" > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
+          SMOKE_STATUS=$?
+          set -e
+          rm -rf "$SMOKE_DIR"
+          if [[ "$SMOKE_STATUS" -ne 97 ]]; then
+            echo "Gitleaks scanner self-test failed; public artifact publication is disabled." >&2
+            exit 1
+          fi
+          echo "Gitleaks scanner self-test passed."
 
       - name: Apply and verify the exact publishable tree
         id: verify

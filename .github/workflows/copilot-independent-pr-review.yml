@@ -110,6 +110,7 @@ jobs:
 
           api_root = f"https://api.github.com/repos/{repository}/pulls/{pr_number}"
           main_ref_api = f"https://api.github.com/repos/{repository}/git/ref/heads/main"
+          compare_api = f"https://api.github.com/repos/{repository}/compare/{workflow_sha}...{expected_head}"
 
           def request(url: str, accept: str) -> bytes:
               req = urllib.request.Request(
@@ -146,48 +147,47 @@ jobs:
                   raise SystemExit("GitHub returned an invalid PR head SHA.")
               return pr
 
-          def fetch_complete_file_list(expected_count: int) -> list[dict]:
-              if expected_count < 1 or expected_count > 3000:
-                  raise SystemExit("PR changed-file count is outside the supported, verifiable range (1-3000).")
-              collected: list[dict] = []
-              for page in range(1, 32):
-                  page_url = f"{api_root}/files?per_page=100&page={page}"
-                  page_items = json.loads(request(page_url, "application/vnd.github+json"))
-                  if not isinstance(page_items, list):
-                      raise SystemExit("GitHub returned an invalid PR files page.")
-                  collected.extend(page_items)
-                  if len(page_items) < 100:
-                      break
-              else:
-                  raise SystemExit("PR file listing exceeded GitHub's 3,000-file pagination limit.")
-              if len(collected) != expected_count:
+          def fetch_complete_comparison() -> tuple[dict, list[dict]]:
+              comparison = json.loads(request(compare_api, "application/vnd.github+json"))
+              base_sha = ((comparison.get("base_commit") or {}).get("sha") or "").lower()
+              merge_base_sha = ((comparison.get("merge_base_commit") or {}).get("sha") or "").lower()
+              if base_sha != workflow_sha or merge_base_sha != workflow_sha:
                   raise SystemExit(
-                      f"PR file listing is incomplete: expected {expected_count} changed files, received {len(collected)}."
+                      "The exact PR head must include the pinned current-main commit; "
+                      "update the PR branch and rerun the review."
+                  )
+              file_items = comparison.get("files")
+              if not isinstance(file_items, list) or not file_items:
+                  raise SystemExit("GitHub comparison returned no verifiable changed-file inventory.")
+              if len(file_items) >= 300:
+                  raise SystemExit(
+                      "The comparison reached GitHub's 300-file response ceiling; "
+                      "refusing to review a potentially truncated file inventory."
                   )
 
               names: set[str] = set()
-              for item in collected:
+              for item in file_items:
                   filename = item.get("filename")
                   if (
                       not isinstance(filename, str)
                       or not filename
                       or any(ord(char) < 32 or ord(char) == 127 for char in filename)
                   ):
-                      raise SystemExit("PR files API returned an invalid filename.")
+                      raise SystemExit("GitHub comparison returned an invalid filename.")
                   if filename in names:
-                      raise SystemExit(f"PR files API returned a duplicate filename: {filename!r}.")
+                      raise SystemExit(f"GitHub comparison returned a duplicate filename: {filename!r}.")
                   names.add(filename)
                   for field in ("additions", "deletions"):
                       if not isinstance(item.get(field), int) or item[field] < 0:
-                          raise SystemExit(f"PR files API returned an invalid {field} count for {filename!r}.")
+                          raise SystemExit(f"GitHub comparison returned an invalid {field} count for {filename!r}.")
                   previous = item.get("previous_filename")
                   if previous is not None and (
                       not isinstance(previous, str)
                       or not previous
                       or any(ord(char) < 32 or ord(char) == 127 for char in previous)
                   ):
-                      raise SystemExit("PR files API returned an invalid previous filename.")
-              return collected
+                      raise SystemExit("GitHub comparison returned an invalid previous filename.")
+              return comparison, file_items
 
           def verify_diff_completeness(diff: bytes, file_items: list[dict]) -> None:
               if not diff or b"diff --git " not in diff:
@@ -262,11 +262,8 @@ jobs:
                   raise SystemExit("The downloaded diff does not cover every file returned by the PR files API.")
 
           initial = validate_pr(request(api_root, "application/vnd.github+json"))
-          initial_changed_files = initial.get("changed_files")
-          if not isinstance(initial_changed_files, int):
-              raise SystemExit("GitHub PR metadata is missing a valid changed_files count.")
-          file_items = fetch_complete_file_list(initial_changed_files)
-          diff = request(api_root, "application/vnd.github.diff")
+          comparison, file_items = fetch_complete_comparison()
+          diff = request(compare_api, "application/vnd.github.diff")
           verify_diff_completeness(diff, file_items)
           final = validate_pr(request(api_root, "application/vnd.github+json"))
 
@@ -277,10 +274,9 @@ jobs:
           if (
               initial_head != final_head
               or initial_base != final_base
-              or initial_changed_files != final.get("changed_files")
               or not re.fullmatch(r"[0-9a-f]{40}", final_base)
           ):
-              raise SystemExit("PR head/base/file count changed while its complete diff was being retrieved.")
+              raise SystemExit("PR head/base changed while its complete main-to-head comparison was being retrieved.")
 
           context = {
               "repository": repository,
@@ -290,9 +286,10 @@ jobs:
               "state": final.get("state", ""),
               "merged": final.get("merged") is True,
               "base_ref": final["base"]["ref"],
-              "base_sha": final["base"]["sha"],
+              "base_sha": workflow_sha,
+              "pull_request_base_sha": final["base"]["sha"],
               "head_sha": final_head,
-              "changed_files": initial_changed_files,
+              "changed_files": len(file_items),
               "diff_bytes": len(diff),
               "diff_sha256": __import__("hashlib").sha256(diff).hexdigest(),
               "head_repository": (final.get("head", {}).get("repo") or {}).get("full_name"),

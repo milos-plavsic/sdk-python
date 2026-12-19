@@ -78,7 +78,6 @@ jobs:
           chmod 0500 "$RUNNER_TEMP/copilot-bin/copilot"
           echo "$RUNNER_TEMP/copilot-bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/copilot-bin:$PATH"
-          export PATH="$RUNNER_TEMP/copilot-bin:$PATH"
           copilot --version
 
       - name: Fetch and pin the exact PR diff

@@ -11,6 +11,7 @@ from scripts.copilot_review_diff import (
     build_shards,
     inventory_from_diff,
     validate_all_reports,
+    validate_final_report,
 )
 
 
@@ -115,3 +116,28 @@ def test_all_shard_reports_must_cover_exact_inventory(tmp_path: Path) -> None:
     first_report.write_text(first_report.read_text().replace(replacement, incorrect))
     with pytest.raises(ReviewInputError, match="coverage"):
         validate_all_reports(output / "coverage.json", reports)
+
+
+
+def test_final_report_requires_exact_pinned_identity(tmp_path: Path) -> None:
+    report = tmp_path / "final-review.md"
+    head = "a" * 40
+    report.write_text(
+        "# Independent Copilot Security Review\n"
+        "- PR number: 11\n"
+        f"- Exact head SHA: `{head}`\n"
+        "- Changed files: 516\n"
+        "- Overall verdict: APPROVE WITH NOTES\n"
+        "## Findings\nNo actionable findings.\n"
+        "## Shard coverage\nAll files accounted for.\n"
+        "## Cross-file assessment\nConsistent.\n"
+        "## Control assessment\nPASS.\n"
+        "## Verification boundaries\nStatic review.\n"
+        "## Final recommendation\nHold until protected.\n",
+        encoding="utf-8",
+    )
+    assert validate_final_report(report, "11", head, "516")["head_sha"] == head
+
+    report.write_text(report.read_text().replace(head, head[:38]), encoding="utf-8")
+    with pytest.raises(ReviewInputError, match="identity fields"):
+        validate_final_report(report, "11", head, "516")

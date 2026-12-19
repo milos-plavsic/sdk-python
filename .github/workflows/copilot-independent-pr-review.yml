@@ -239,7 +239,7 @@ jobs:
             --silent \
             --no-auto-update \
             --secret-env-vars='GITHUB_TOKEN,COPILOT_GITHUB_TOKEN,GH_TOKEN' \
-            --available-tools='view,grep,glob,task' \
+            --available-tools='view,grep,glob' \
             --allow-tool=read \
             --agent=code-review \
             --no-ask-user \

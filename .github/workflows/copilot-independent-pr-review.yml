@@ -84,6 +84,7 @@ jobs:
           import json
           import os
           import re
+          import subprocess
           import urllib.request
           from pathlib import Path
 
@@ -145,8 +146,128 @@ jobs:
                   raise SystemExit("GitHub returned an invalid PR head SHA.")
               return pr
 
+          def fetch_complete_file_list(expected_count: int) -> list[dict]:
+              if expected_count < 1 or expected_count > 3000:
+                  raise SystemExit("PR changed-file count is outside the supported, verifiable range (1-3000).")
+              collected: list[dict] = []
+              for page in range(1, 32):
+                  page_url = f"{api_root}/files?per_page=100&page={page}"
+                  page_items = json.loads(request(page_url, "application/vnd.github+json"))
+                  if not isinstance(page_items, list):
+                      raise SystemExit("GitHub returned an invalid PR files page.")
+                  collected.extend(page_items)
+                  if len(page_items) < 100:
+                      break
+              else:
+                  raise SystemExit("PR file listing exceeded GitHub's 3,000-file pagination limit.")
+              if len(collected) != expected_count:
+                  raise SystemExit(
+                      f"PR file listing is incomplete: expected {expected_count} changed files, received {len(collected)}."
+                  )
+
+              names: set[str] = set()
+              for item in collected:
+                  filename = item.get("filename")
+                  if (
+                      not isinstance(filename, str)
+                      or not filename
+                      or any(ord(char) < 32 or ord(char) == 127 for char in filename)
+                  ):
+                      raise SystemExit("PR files API returned an invalid filename.")
+                  if filename in names:
+                      raise SystemExit(f"PR files API returned a duplicate filename: {filename!r}.")
+                  names.add(filename)
+                  for field in ("additions", "deletions"):
+                      if not isinstance(item.get(field), int) or item[field] < 0:
+                          raise SystemExit(f"PR files API returned an invalid {field} count for {filename!r}.")
+                  previous = item.get("previous_filename")
+                  if previous is not None and (
+                      not isinstance(previous, str)
+                      or not previous
+                      or any(ord(char) < 32 or ord(char) == 127 for char in previous)
+                  ):
+                      raise SystemExit("PR files API returned an invalid previous filename.")
+              return collected
+
+          def verify_diff_completeness(diff: bytes, file_items: list[dict]) -> None:
+              if not diff or b"diff --git " not in diff:
+                  raise SystemExit("GitHub returned an empty response or no Git diff headers.")
+              parsed = subprocess.run(
+                  ["git", "apply", "--numstat", "-z"],
+                  input=diff,
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.PIPE,
+                  check=False,
+              )
+              if parsed.returncode != 0:
+                  detail = parsed.stderr.decode("utf-8", errors="replace")[-2000:]
+                  raise SystemExit(f"GitHub diff is malformed or truncated; git apply rejected it: {detail}")
+
+              expected = {item["filename"]: item for item in file_items}
+              rows: list[tuple[str, str, str]] = []
+              tokens = parsed.stdout.split(b"\0")
+              index = 0
+              while index < len(tokens):
+                  record = tokens[index]
+                  index += 1
+                  if not record:
+                      continue
+                  fields = record.split(b"\t", 2)
+                  if len(fields) != 3:
+                      raise SystemExit("Git could not parse a complete per-file diff summary.")
+                  added_raw, deleted_raw, path_raw = fields
+                  if not path_raw:
+                      if index + 1 >= len(tokens):
+                          raise SystemExit("Git returned an incomplete rename record in the diff summary.")
+                      index += 1  # Old path; the PR files API uses the destination filename.
+                      path_raw = tokens[index]
+                      index += 1
+                  try:
+                      filename = path_raw.decode("utf-8", errors="strict")
+                      added = added_raw.decode("ascii", errors="strict")
+                      deleted = deleted_raw.decode("ascii", errors="strict")
+                  except UnicodeError as exc:
+                      raise SystemExit(f"Diff summary contains an unsupported path or count encoding: {exc}")
+                  rows.append((filename, added, deleted))
+
+              if len(rows) != len(file_items):
+                  raise SystemExit(
+                      f"Diff file count mismatch: GitHub reports {len(file_items)} changed files, "
+                      f"but the downloaded diff contains {len(rows)} parsable file records."
+                  )
+              seen: set[str] = set()
+              for filename, added, deleted in rows:
+                  item = expected.get(filename)
+                  if item is None:
+                      raise SystemExit(f"Downloaded diff contains a file absent from the PR files API: {filename!r}.")
+                  if filename in seen:
+                      raise SystemExit(f"Downloaded diff contains a duplicate file record: {filename!r}.")
+                  seen.add(filename)
+                  if added == "-" or deleted == "-":
+                      if item["additions"] != 0 or item["deletions"] != 0:
+                          raise SystemExit(f"Diff reports binary content but PR metadata reports text changes for {filename!r}.")
+                  else:
+                      try:
+                          added_count = int(added)
+                          deleted_count = int(deleted)
+                      except ValueError:
+                          raise SystemExit(f"Diff contains invalid line counts for {filename!r}.")
+                      if added_count != item["additions"] or deleted_count != item["deletions"]:
+                          raise SystemExit(
+                              f"Diff line-count mismatch for {filename!r}: "
+                              f"downloaded {added_count}/{deleted_count}, "
+                              f"GitHub metadata {item['additions']}/{item['deletions']}."
+                          )
+              if seen != set(expected):
+                  raise SystemExit("The downloaded diff does not cover every file returned by the PR files API.")
+
           initial = validate_pr(request(api_root, "application/vnd.github+json"))
+          initial_changed_files = initial.get("changed_files")
+          if not isinstance(initial_changed_files, int):
+              raise SystemExit("GitHub PR metadata is missing a valid changed_files count.")
+          file_items = fetch_complete_file_list(initial_changed_files)
           diff = request(api_root, "application/vnd.github.diff")
+          verify_diff_completeness(diff, file_items)
           final = validate_pr(request(api_root, "application/vnd.github+json"))
 
           initial_head = initial["head"]["sha"].lower()
@@ -156,10 +277,10 @@ jobs:
           if (
               initial_head != final_head
               or initial_base != final_base
+              or initial_changed_files != final.get("changed_files")
               or not re.fullmatch(r"[0-9a-f]{40}", final_base)
-              or not diff.startswith(b"diff --git ")
           ):
-              raise SystemExit("PR head/base changed while its diff was being downloaded, or GitHub returned an empty/non-diff response.")
+              raise SystemExit("PR head/base/file count changed while its complete diff was being retrieved.")
 
           context = {
               "repository": repository,
@@ -171,6 +292,9 @@ jobs:
               "base_ref": final["base"]["ref"],
               "base_sha": final["base"]["sha"],
               "head_sha": final_head,
+              "changed_files": initial_changed_files,
+              "diff_bytes": len(diff),
+              "diff_sha256": __import__("hashlib").sha256(diff).hexdigest(),
               "head_repository": (final.get("head", {}).get("repo") or {}).get("full_name"),
           }
 

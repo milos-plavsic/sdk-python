@@ -364,7 +364,6 @@ jobs:
       - name: Open draft pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          TASK: ${{ inputs.task }}
           BRANCH: ${{ steps.publish.outputs.branch }}
           RUN_ID: ${{ github.run_id }}
           REPOSITORY: ${{ github.repository }}
@@ -376,7 +375,6 @@ jobs:
           import os
           from pathlib import Path
 
-          task = os.environ["TASK"].replace("-->", "--&gt;")
           body = f"""## Summary
 
           Automated implementation by GitHub Copilot CLI.
@@ -389,9 +387,6 @@ jobs:
 
           Review the complete diff and CI results before merging.
 
-          <!-- User-submitted prompts:
-          {task}
-          -->
           """
           Path(os.environ["RUNNER_TEMP"], "pull-request-body.md").write_text(body, encoding="utf-8")
           PY

@@ -148,10 +148,23 @@ jobs:
         run: |
           set -euo pipefail
           git add -N -- .
-          if git diff --name-only HEAD -- .github/workflows .github/dependabot.yml .github/copilot-instructions.md AGENTS.md | grep -q .; then
-            echo "Copilot attempted to modify protected automation policy files." >&2
-            exit 1
-          fi
+          assert_trusted_verification_surface() {
+            local base_sha="$1"
+            local path_file="$2"
+            local path
+            git diff --name-only --no-renames -z "$base_sha" -- . > "$path_file"
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
+                  printf 'Patch changed protected verification input: %q\n' "$path" >&2
+                  return 1
+                  ;;
+              esac
+            done < "$path_file"
+          }
+          
+          
+          assert_trusted_verification_surface HEAD "$RUNNER_TEMP/protected-paths.nul"
           git diff --check
           git diff --binary --no-ext-diff HEAD -- . > "$RUNNER_TEMP/copilot.patch"
           test -s "$RUNNER_TEMP/copilot.patch"
@@ -201,14 +214,38 @@ jobs:
           git apply --check "$PATCH"
           git apply "$PATCH"
           git diff --check
-          if git diff --name-only "$BASE_SHA" -- .github/workflows .github/dependabot.yml .github/copilot-instructions.md AGENTS.md | grep -q .; then
-            echo "Protected automation policy files cannot be changed by this agent." >&2
-            exit 1
-          fi
+          git add -N -- .
+          assert_trusted_verification_surface() {
+            local base_sha="$1"
+            local path_file="$2"
+            local path
+            git diff --name-only --no-renames -z "$base_sha" -- . > "$path_file"
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
+                  printf 'Patch changed protected verification input: %q\n' "$path" >&2
+                  return 1
+                  ;;
+              esac
+            done < "$path_file"
+          }
+          
+          
+          assert_trusted_verification_surface "$BASE_SHA" "$RUNNER_TEMP/protected-paths.nul"
+
+          # Restore and execute the verification surface from the exact trusted base.
+          git restore --source="$BASE_SHA" --worktree --staged -- scripts tests pyproject.toml requirements-dev.txt generator.json .gitignore
+          TRUSTED_CHECK="$RUNNER_TEMP/trusted-check.py"
+          git show "$BASE_SHA:scripts/check.py" > "$TRUSTED_CHECK"
+          cmp "$TRUSTED_CHECK" scripts/check.py
+          install -m 0644 "$TRUSTED_CHECK" scripts/check.py
+
           git add -A
           TREE_SHA="$(git write-tree)"
           [[ "$TREE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          python scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" 2>&1 | tee "$RUNNER_TEMP/publish-tree-verification.log"
+          python -E -S scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" 2>&1 | tee "$RUNNER_TEMP/publish-tree-verification.log"
+          AFTER_TEST_TREE_SHA="$(git write-tree)"
+          test "$AFTER_TEST_TREE_SHA" = "$TREE_SHA"
           if ! git diff --quiet; then
             echo "Verification modified tracked files after the publishable tree was frozen." >&2
             exit 1
@@ -227,7 +264,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: copilot-publish-tree-verification-${{ github.run_id }}
-          path: ${{ runner.temp }}/publish-tree-verification.log
+          path: |
+            ${{ runner.temp }}/publish-tree-verification.log
+            ${{ runner.temp }}/publish-tree-verification/
           if-no-files-found: warn
           retention-days: 7
 
@@ -270,10 +309,25 @@ jobs:
           git apply --check "$PATCH"
           git apply "$PATCH"
           git diff --check
-          if git diff --name-only "$EXPECTED_BASE_SHA" -- .github/workflows .github/dependabot.yml .github/copilot-instructions.md AGENTS.md | grep -q .; then
-            echo "Protected automation policy files cannot be changed by this agent." >&2
-            exit 1
-          fi
+          git add -N -- .
+          assert_trusted_verification_surface() {
+            local base_sha="$1"
+            local path_file="$2"
+            local path
+            git diff --name-only --no-renames -z "$base_sha" -- . > "$path_file"
+            while IFS= read -r -d '' path; do
+              case "$path" in
+                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
+                  printf 'Patch changed protected verification input: %q\n' "$path" >&2
+                  return 1
+                  ;;
+              esac
+            done < "$path_file"
+          }
+          
+          
+          assert_trusted_verification_surface "$EXPECTED_BASE_SHA" "$RUNNER_TEMP/protected-paths.nul"
+          git restore --source="$EXPECTED_BASE_SHA" --worktree --staged -- scripts tests pyproject.toml requirements-dev.txt generator.json .gitignore
           git add -A
           ACTUAL_TREE_SHA="$(git write-tree)"
           test "$ACTUAL_TREE_SHA" = "$EXPECTED_TREE_SHA"

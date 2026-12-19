@@ -294,8 +294,15 @@ jobs:
           git add -A
           TREE_SHA="$(git write-tree)"
           [[ "$TREE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          if python -E -S scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" > "$RUNNER_TEMP/publish-tree-verification.log" 2>&1; then
-            echo "Trusted verification command completed."
+
+          # Materialize only the staged candidate tree into a fresh directory.
+          # The verifier never executes against the implementation job's workspace
+          # or a checkout that could contain ignored/untracked agent files.
+          VERIFY_SOURCE="$RUNNER_TEMP/verified-source"
+          mkdir -p "$VERIFY_SOURCE"
+          git archive "$TREE_SHA" | tar -x -C "$VERIFY_SOURCE"
+          if (cd "$VERIFY_SOURCE" && python -E -S scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification") > "$RUNNER_TEMP/publish-tree-verification.log" 2>&1; then
+            echo "Trusted verification command completed against the archived candidate tree."
           else
             CHECK_STATUS=$?
             echo "Trusted verification failed with exit code $CHECK_STATUS; raw diagnostics will not be streamed or uploaded." >&2
@@ -304,13 +311,13 @@ jobs:
           AFTER_TEST_TREE_SHA="$(git write-tree)"
           test "$AFTER_TEST_TREE_SHA" = "$TREE_SHA"
           if ! git diff --quiet; then
-            echo "Verification modified tracked files after the publishable tree was frozen." >&2
+            echo "Verification modified tracked files in the publishable checkout." >&2
             exit 1
           fi
           UNEXPECTED="$(git ls-files --others --exclude-standard)"
-          if [[ -n "$UNEXPECTED" ]]; then
-            echo "Verification left unexpected repository files:" >&2
-            printf '%s\n' "$UNEXPECTED" >&2
+          IGNORED="$(git ls-files --others --ignored --exclude-standard)"
+          if [[ -n "$UNEXPECTED" || -n "$IGNORED" ]]; then
+            echo "Verification left untracked or ignored files in the publishable checkout." >&2
             exit 1
           fi
           echo "tree_sha=$TREE_SHA" >> "$GITHUB_OUTPUT"

@@ -79,6 +79,14 @@ jobs:
           echo "$RUNNER_TEMP/copilot-bin" >> "$GITHUB_PATH"
           export PATH="$RUNNER_TEMP/copilot-bin:$PATH"
           copilot --version
+          copilot --help > "$RUNNER_TEMP/copilot-cli-help.txt"
+          for required_flag in --silent --no-auto-update --secret-env-vars --available-tools --allow-tool --agent --no-ask-user; do
+            if ! grep -F -- "$required_flag" "$RUNNER_TEMP/copilot-cli-help.txt" >/dev/null; then
+              echo "Pinned Copilot CLI does not advertise required option: $required_flag" >&2
+              exit 1
+            fi
+          done
+          echo "Pinned Copilot CLI version and reviewer option contract verified."
 
       - name: Fetch and pin the exact PR diff
         env:
@@ -495,7 +503,9 @@ jobs:
 
           REQUIRED FINAL REPORT:
           # Independent Copilot Security Review
-          - PR number and exact head SHA
+          - PR number: <exact integer>
+          - Exact head SHA: `<exact 40-character lowercase SHA>`
+          - Changed files: <exact integer>
           - Overall verdict: APPROVE / APPROVE WITH NOTES / REQUEST CHANGES / INCONCLUSIVE
           - Confidence and scope limitations
           ## Findings
@@ -551,9 +561,29 @@ jobs:
             EXPECTED_HEAD="$(jq -r '.head_sha' "$WORKSPACE_INPUT/context.json")"
             EXPECTED_PR="$(jq -r '.pr_number' "$WORKSPACE_INPUT/context.json")"
             EXPECTED_COUNT="$(jq -r '.changed_files' "$WORKSPACE_INPUT/context.json")"
-            grep -Fq -- "$EXPECTED_HEAD" "$REPORT"
-            grep -Fq -- "PR #$EXPECTED_PR" "$REPORT"
-            grep -Fq -- "$EXPECTED_COUNT" "$REPORT"
+            python3 - "$REPORT" "$EXPECTED_PR" "$EXPECTED_HEAD" "$EXPECTED_COUNT" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+
+          report = Path(sys.argv[1]).read_text(encoding="utf-8")
+          expected_pr, expected_head, expected_count = sys.argv[2:]
+          fields = {
+              "pr_number": re.findall(r"(?m)^- PR number: ([0-9]+)$", report),
+              "head_sha": re.findall(r"(?m)^- Exact head SHA: `([0-9a-f]{40})`$", report),
+              "changed_files": re.findall(r"(?m)^- Changed files: ([0-9]+)$", report),
+          }
+          expected = {
+              "pr_number": [expected_pr],
+              "head_sha": [expected_head],
+              "changed_files": [expected_count],
+          }
+          if fields != expected:
+              raise SystemExit(
+                  "Final review report identity fields do not exactly match the pinned PR metadata: "
+                  f"observed={fields!r}."
+              )
+          PY
             grep -Eq -- 'Overall verdict: (APPROVE|APPROVE WITH NOTES|REQUEST CHANGES|INCONCLUSIVE)' "$REPORT"
             python3 scripts/copilot_review_diff.py validate \
               --coverage "$SHARD_DIR/coverage.json" --reports-dir "$REPORT_DIR" >/dev/null

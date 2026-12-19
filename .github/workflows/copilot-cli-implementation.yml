@@ -159,7 +159,7 @@ jobs:
             git diff --name-only --no-renames -z "$base_sha" -- . > "$path_file"
             while IFS= read -r -d '' path; do
               case "$path" in
-                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
+                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|test_*.py|*/test_*.py|*_test.py|pytest.py|*/pytest.py|ruff.py|*/ruff.py|mypy.py|*/mypy.py|build.py|*/build.py|hatchling.py|*/hatchling.py|pluggy.py|*/pluggy.py|packaging.py|*/packaging.py|pytest/*|*/pytest/*|ruff/*|*/ruff/*|mypy/*|*/mypy/*|build/*|*/build/*|hatchling/*|*/hatchling/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
                   printf 'Patch changed protected verification input: %q\n' "$path" >&2
                   return 1
                   ;;
@@ -225,7 +225,7 @@ jobs:
             git diff --name-only --no-renames -z "$base_sha" -- . > "$path_file"
             while IFS= read -r -d '' path; do
               case "$path" in
-                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
+                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|test_*.py|*/test_*.py|*_test.py|pytest.py|*/pytest.py|ruff.py|*/ruff.py|mypy.py|*/mypy.py|build.py|*/build.py|hatchling.py|*/hatchling.py|pluggy.py|*/pluggy.py|packaging.py|*/packaging.py|pytest/*|*/pytest/*|ruff/*|*/ruff/*|mypy/*|*/mypy/*|build/*|*/build/*|hatchling/*|*/hatchling/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
                   printf 'Patch changed protected verification input: %q\n' "$path" >&2
                   return 1
                   ;;
@@ -320,7 +320,7 @@ jobs:
             git diff --name-only --no-renames -z "$base_sha" -- . > "$path_file"
             while IFS= read -r -d '' path; do
               case "$path" in
-                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
+                .github/workflows/*|.github/dependabot.yml|.github/copilot-instructions.md|AGENTS.md|scripts/*|tests/*|test_*.py|*/test_*.py|*_test.py|pytest.py|*/pytest.py|ruff.py|*/ruff.py|mypy.py|*/mypy.py|build.py|*/build.py|hatchling.py|*/hatchling.py|pluggy.py|*/pluggy.py|packaging.py|*/packaging.py|pytest/*|*/pytest/*|ruff/*|*/ruff/*|mypy/*|*/mypy/*|build/*|*/build/*|hatchling/*|*/hatchling/*|pyproject.toml|requirements*.txt|*/requirements*.txt|generator.json|.gitignore|pytest.ini|tox.ini|mypy.ini|.mypy.ini|ruff.toml|.ruff.toml|.coveragerc|setup.cfg|setup.py|MANIFEST.in|uv.toml|uv.lock|.python-version|conftest.py|*/conftest.py|sitecustomize.py|*/sitecustomize.py|usercustomize.py|*/usercustomize.py|*.pth)
                   printf 'Patch changed protected verification input: %q\n' "$path" >&2
                   return 1
                   ;;

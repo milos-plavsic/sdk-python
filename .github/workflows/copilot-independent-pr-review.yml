@@ -197,6 +197,8 @@ jobs:
               if len(batch) < 100:
                   break
               if page >= 30:
+                  if len(file_items) == expected_count:
+                      break
                   raise SystemExit("GitHub's 3,000-file PR inventory limit was reached; refusing incomplete review.")
               page += 1
 

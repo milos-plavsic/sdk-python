@@ -37,8 +37,7 @@ def parse_numstat(diff: bytes) -> list[dict[str, Any]]:
     parsed = subprocess.run(
         ["git", "apply", "--numstat", "-z"],
         input=diff,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         check=False,
     )
     if parsed.returncode != 0:
@@ -136,7 +135,7 @@ def validate_inventory_and_diff(
             raise ReviewInputError(f"Diff contains a duplicate file record: {filename!r}.")
         header = block.splitlines()[0]
         source = item.get("previous_filename") or filename
-        expected_header = f"diff --git a/{source} b/{filename}".encode("utf-8")
+        expected_header = f"diff --git a/{source} b/{filename}".encode()
         if header != expected_header:
             raise ReviewInputError(
                 f"Diff header does not match the pinned filename inventory for {filename!r}."

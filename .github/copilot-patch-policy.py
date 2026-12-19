@@ -109,9 +109,11 @@ def is_protected(path: str) -> bool:
     for part in parts:
         if part in PROTECTED_NAMES:
             return True
-        if part.endswith(".pth") or part.endswith("_test.py"):
+        if part.endswith(".pth") or part.endswith(".lock") or part.endswith("_test.py"):
             return True
         if part.startswith("test_") and part.endswith(".py"):
+            return True
+        if part.startswith("requirements") and part.endswith((".txt", ".in")):
             return True
 
     # The repository root is on sys.path for the checker's -m invocations.
@@ -121,8 +123,6 @@ def is_protected(path: str) -> bool:
     if root_module in VALIDATION_MODULES:
         return True
 
-    if parts[0].startswith("requirements") and parts[0].endswith((".txt", ".in")):
-        return True
     return False
 
 

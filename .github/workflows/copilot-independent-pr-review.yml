@@ -68,7 +68,7 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
             https://github.com/github/copilot-cli/releases/download/v1.0.128/copilot-linux-x64.tar.gz \
             --output "$ARCHIVE"
-          printf '%s  %s\\n' \
+          printf '%s  %s\n' \
             '9447e637f62009e9147de6708f147a90104d61bbc1fc8a1ace9de5bea32922db' \
             "$ARCHIVE" | sha256sum --check --status
           tar -tzf "$ARCHIVE" >/dev/null
@@ -481,7 +481,7 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
             https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
             --output "$ARCHIVE"
-          printf '%s  %s\\n' \
+          printf '%s  %s\n' \
             '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' \
             "$ARCHIVE" | sha256sum --check --status
           tar -tzf "$ARCHIVE" >/dev/null
@@ -492,7 +492,7 @@ jobs:
           SMOKE_DIR="$RUNNER_TEMP/gitleaks-review-smoke"
           mkdir -p "$SMOKE_DIR"
           SAMPLE_KEY="$(python3 -c 'import secrets; chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; print("".join(secrets.choice(chars) for _ in range(16)))')"
-          printf 'AWS_ACCESS_KEY_ID=AKIA%s\\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
+          printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
           set +e
           (cd "$RUNNER_TEMP" && env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR") > "$RUNNER_TEMP/gitleaks-review-smoke.log" 2>&1
           SMOKE_STATUS=$?

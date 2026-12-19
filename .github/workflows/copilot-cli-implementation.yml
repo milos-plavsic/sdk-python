@@ -205,10 +205,20 @@ jobs:
             echo "Protected automation policy files cannot be changed by this agent." >&2
             exit 1
           fi
-          python scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" 2>&1 | tee "$RUNNER_TEMP/publish-tree-verification.log"
           git add -A
           TREE_SHA="$(git write-tree)"
           [[ "$TREE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          python scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" 2>&1 | tee "$RUNNER_TEMP/publish-tree-verification.log"
+          if ! git diff --quiet || ! git diff --cached --quiet; then
+            echo "Verification modified the staged publishable tree." >&2
+            exit 1
+          fi
+          UNEXPECTED="$(git status --porcelain --untracked-files=all)"
+          if [[ -n "$UNEXPECTED" ]]; then
+            echo "Verification left unexpected repository files:" >&2
+            printf '%s\\n' "$UNEXPECTED" >&2
+            exit 1
+          fi
           echo "tree_sha=$TREE_SHA" >> "$GITHUB_OUTPUT"
           echo "patch_sha256=$PATCH_SHA256" >> "$GITHUB_OUTPUT"
 

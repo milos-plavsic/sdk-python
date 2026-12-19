@@ -94,6 +94,7 @@ jobs:
           printf '%s\n' '/.copilot-review-input/' >> .git/info/exclude
 
           python - <<'PY'
+          import base64
           import json
           import os
           import re
@@ -123,9 +124,7 @@ jobs:
               raise SystemExit("Expected head SHA must be exactly 40 hexadecimal characters.")
 
           api_root = f"https://api.github.com/repos/{repository}/pulls/{pr_number}"
-          files_api = f"{api_root}/files"
           main_ref_api = f"https://api.github.com/repos/{repository}/git/ref/heads/main"
-          compare_api = f"https://api.github.com/repos/{repository}/compare/{workflow_sha}...{expected_head}"
 
           def request(url: str, accept: str) -> bytes:
               req = urllib.request.Request(
@@ -154,6 +153,8 @@ jobs:
               base_sha = (base.get("sha") or "").lower()
               if not re.fullmatch(r"[0-9a-f]{40}", base_sha):
                   raise SystemExit("GitHub returned an invalid PR base SHA.")
+              if base_sha != workflow_sha:
+                  raise SystemExit("The PR base is not the exact main snapshot pinned by this reviewer run.")
               main_ref = json.loads(request(main_ref_api, "application/vnd.github+json"))
               current_main = ((main_ref.get("object") or {}).get("sha") or "").lower()
               if current_main != workflow_sha:
@@ -166,67 +167,146 @@ jobs:
               return pr
 
           initial = validate_pr(request(api_root, "application/vnd.github+json"))
-          comparison = json.loads(request(compare_api, "application/vnd.github+json"))
-          base_sha = ((comparison.get("base_commit") or {}).get("sha") or "").lower()
-          merge_base_sha = ((comparison.get("merge_base_commit") or {}).get("sha") or "").lower()
-          if base_sha != workflow_sha or merge_base_sha != workflow_sha:
-              raise SystemExit(
-                  "The exact PR head must include the pinned current-main commit; "
-                  "update the PR branch and rerun the review."
-              )
-
           expected_count = initial.get("changed_files")
           if isinstance(expected_count, bool) or not isinstance(expected_count, int):
               raise SystemExit("GitHub returned an invalid changed_files count.")
           if expected_count < 1 or expected_count > 3000:
-              raise SystemExit("The PR file count is outside the complete paginated API range (1..3000).")
+              raise SystemExit("The PR file count is outside the complete review range (1..3000).")
 
-          file_items: list[dict] = []
-          page = 1
-          while True:
-              batch = json.loads(
-                  request(f"{files_api}?per_page=100&page={page}", "application/vnd.github+json")
-              )
-              if not isinstance(batch, list):
-                  raise SystemExit(f"GitHub returned a malformed file inventory on page {page}.")
-              if not batch:
-                  break
-              if len(batch) > 100:
-                  raise SystemExit(f"GitHub returned an oversized file inventory page {page}.")
-              file_items.extend(batch)
-              if len(batch) < 100:
-                  break
-              if page >= 30:
-                  if len(file_items) == expected_count:
-                      break
-                  raise SystemExit("GitHub's 3,000-file PR inventory limit was reached; refusing incomplete review.")
-              page += 1
-
-          if len(file_items) != expected_count:
-              raise SystemExit(
-                  f"Paginated PR file inventory mismatch: metadata={expected_count}, retrieved={len(file_items)}."
-              )
-
-          diff = request(api_root, "application/vnd.github.diff")
           review_root = Path(os.environ["GITHUB_WORKSPACE"]) / ".copilot-review-input"
           review_root.mkdir(parents=True, exist_ok=True)
+          git_repo = review_root / "source-repository"
+          if git_repo.exists():
+              raise SystemExit("The exact-commit review repository already exists; refusing to reuse stale Git state.")
+          subprocess.run(["git", "init", "--quiet", str(git_repo)], check=True)
+          subprocess.run(
+              [
+                  "git",
+                  "-C",
+                  str(git_repo),
+                  "remote",
+                  "add",
+                  "origin",
+                  f"https://github.com/{repository}.git",
+              ],
+              check=True,
+          )
+
+          # Bind all reviewed bytes to the immutable PR head and base commit IDs.
+          # Fetch the main ref and GitHub's PR head ref, then verify both resolve
+          # exactly to the SHAs already pinned through the PR API.
+          git_environment = os.environ.copy()
+          encoded_credentials = base64.b64encode(
+              f"x-access-token:{token}".encode("utf-8")
+          ).decode("ascii")
+          git_environment.update(
+              {
+                  "GIT_CONFIG_COUNT": "1",
+                  "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader",
+                  "GIT_CONFIG_VALUE_0": f"AUTHORIZATION: basic {encoded_credentials}",
+              }
+          )
+          subprocess.run(
+              [
+                  "git",
+                  "-C",
+                  str(git_repo),
+                  "fetch",
+                  "--no-tags",
+                  "origin",
+                  "+refs/heads/main:refs/remotes/origin/review-main",
+                  f"+refs/pull/{pr_number}/head:refs/remotes/origin/review-pr-head",
+              ],
+              check=True,
+              env=git_environment,
+              stdout=subprocess.PIPE,
+              stderr=subprocess.PIPE,
+          )
+
+          def git_output(*arguments: str) -> str:
+              return subprocess.check_output(
+                  ["git", "-C", str(git_repo), *arguments],
+                  text=True,
+                  encoding="utf-8",
+                  env=git_environment,
+              ).strip()
+
+          fetched_base = git_output("rev-parse", "refs/remotes/origin/review-main").lower()
+          fetched_head = git_output("rev-parse", "refs/remotes/origin/review-pr-head").lower()
+          if fetched_base != workflow_sha or fetched_head != expected_head:
+              raise SystemExit(
+                  "Git fetched refs that do not match the pinned SHA values: "
+                  f"base={fetched_base}, head={fetched_head}."
+              )
+          merge_base = git_output("merge-base", fetched_base, fetched_head).lower()
+          if merge_base != workflow_sha:
+              raise SystemExit(
+                  "The exact PR head does not contain the pinned current-main commit as its merge base."
+              )
+
+          diff_result = subprocess.run(
+              [
+                  "git",
+                  "-C",
+                  str(git_repo),
+                  "diff",
+                  "--binary",
+                  "--full-index",
+                  "--no-ext-diff",
+                  "--no-color",
+                  "--find-renames",
+                  f"{workflow_sha}...{expected_head}",
+              ],
+              check=True,
+              stdout=subprocess.PIPE,
+              stderr=subprocess.PIPE,
+              env=git_environment,
+          )
+          diff = diff_result.stdout
+          if not diff or len(diff) > 100 * 1024 * 1024:
+              raise SystemExit("The exact-commit Git diff is empty or exceeds the 100 MiB safety limit.")
+
           diff_path = review_root / "complete-pr.diff"
           inventory_path = review_root / "file-inventory.json"
           shard_dir = review_root / "shards"
           diff_path.write_bytes(diff)
-          inventory_path.write_text(json.dumps(file_items, sort_keys=True), encoding="utf-8")
+          subprocess.run(
+              [
+                  sys.executable,
+                  "scripts/copilot_review_diff.py",
+                  "inventory",
+                  "--diff",
+                  str(diff_path),
+                  "--output",
+                  str(inventory_path),
+              ],
+              check=True,
+          )
+          file_items = json.loads(inventory_path.read_text(encoding="utf-8"))
+          if not isinstance(file_items, list) or len(file_items) != expected_count:
+              actual_count = len(file_items) if isinstance(file_items, list) else "invalid"
+              raise SystemExit(
+                  "Git-derived exact-commit inventory does not match the PR metadata: "
+                  f"metadata={expected_count}, git={actual_count}."
+              )
 
           subprocess.run(
               [
                   sys.executable,
                   "scripts/copilot_review_diff.py",
                   "build",
-                  "--diff", str(diff_path),
-                  "--inventory", str(inventory_path),
-                  "--output-dir", str(shard_dir),
-                  "--max-files", "20",
-                  "--max-bytes", "600000",
-                  "--max-file-bytes", "4000000",
+                  "--diff",
+                  str(diff_path),
+                  "--inventory",
+                  str(inventory_path),
+                  "--output-dir",
+                  str(shard_dir),
+                  "--max-files",
+                  "20",
+                  "--max-bytes",
+                  "600000",
+                  "--max-file-bytes",
+                  "4000000",
               ],
               check=True,
           )

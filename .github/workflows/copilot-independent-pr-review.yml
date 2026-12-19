@@ -205,14 +205,14 @@ jobs:
 
               expected = {item["filename"]: item for item in file_items}
               rows: list[tuple[str, str, str]] = []
-              tokens = parsed.stdout.split(b"\\0")
+              tokens = parsed.stdout.split(b"\0")
               index = 0
               while index < len(tokens):
                   record = tokens[index]
                   index += 1
                   if not record:
                       continue
-                  fields = record.split(b"\\t", 2)
+                  fields = record.split(b"\t", 2)
                   if len(fields) != 3:
                       raise SystemExit("Git could not parse a complete per-file diff summary.")
                   added_raw, deleted_raw, path_raw = fields

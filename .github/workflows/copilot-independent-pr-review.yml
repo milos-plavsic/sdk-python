@@ -64,7 +64,19 @@ jobs:
       - name: Install pinned Copilot CLI
         run: |
           set -euo pipefail
-          npm install --global --ignore-scripts=false @github/copilot@1.0.128
+          ARCHIVE="$RUNNER_TEMP/copilot-linux-x64-v1.0.128.tar.gz"
+          curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
+            https://github.com/github/copilot-cli/releases/download/v1.0.128/copilot-linux-x64.tar.gz \
+            --output "$ARCHIVE"
+          printf '%s  %s\\n' \
+            '9447e637f62009e9147de6708f147a90104d61bbc1fc8a1ace9de5bea32922db' \
+            "$ARCHIVE" | sha256sum --check --status
+          tar -tzf "$ARCHIVE" >/dev/null
+          mkdir -p "$RUNNER_TEMP/copilot-bin"
+          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/copilot-bin"
+          test -f "$RUNNER_TEMP/copilot-bin/copilot"
+          chmod 0500 "$RUNNER_TEMP/copilot-bin/copilot"
+          echo "$RUNNER_TEMP/copilot-bin" >> "$GITHUB_PATH"
           copilot --version
 
       - name: Fetch and pin the exact PR diff

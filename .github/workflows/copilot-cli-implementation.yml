@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   implement:
+    outputs:
+      base_sha: ${{ steps.base.outputs.sha }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -29,6 +31,14 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Record exact implementation base
+        id: base
+        run: |
+          set -euo pipefail
+          BASE_SHA="$(git rev-parse HEAD)"
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$BASE_SHA" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -154,20 +164,23 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  publish:
+  verify:
     needs: implement
     if: needs.implement.result == 'success' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+    outputs:
+      tree_sha: ${{ steps.verify.outputs.tree_sha }}
+      patch_sha256: ${{ steps.verify.outputs.patch_sha256 }}
     steps:
-      - name: Checkout main with publisher-only credentials
+      - name: Checkout the exact implementation base without write credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ needs.implement.outputs.base_sha }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Download implementation patch
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -175,33 +188,104 @@ jobs:
           name: copilot-patch-${{ github.run_id }}
           path: ${{ runner.temp }}/copilot-output
 
-      - name: Validate and apply patch
+      - name: Apply and verify the exact publishable tree
+        id: verify
+        run: |
+          set -euo pipefail
+          BASE_SHA="${{ needs.implement.outputs.base_sha }}"
+          PATCH="$RUNNER_TEMP/copilot-output/copilot.patch"
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          test -s "$PATCH"
+          PATCH_SHA256="$(sha256sum "$PATCH" | cut -d ' ' -f1)"
+          [[ "$PATCH_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          git apply --check "$PATCH"
+          git apply "$PATCH"
+          git diff --check
+          if git diff --name-only "$BASE_SHA" -- .github/workflows .github/dependabot.yml .github/copilot-instructions.md AGENTS.md | grep -q .; then
+            echo "Protected automation policy files cannot be changed by this agent." >&2
+            exit 1
+          fi
+          python scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" 2>&1 | tee "$RUNNER_TEMP/publish-tree-verification.log"
+          git add -A
+          TREE_SHA="$(git write-tree)"
+          [[ "$TREE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "tree_sha=$TREE_SHA" >> "$GITHUB_OUTPUT"
+          echo "patch_sha256=$PATCH_SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload exact publish-tree verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: copilot-publish-tree-verification-${{ github.run_id }}
+          path: ${{ runner.temp }}/publish-tree-verification.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  publish:
+    needs: [implement, verify]
+    if: needs.verify.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout the exact verified base with publisher-only credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.implement.outputs.base_sha }}
+          fetch-depth: 0
+          persist-credentials: true
+
+      - name: Download implementation patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: copilot-patch-${{ github.run_id }}
+          path: ${{ runner.temp }}/copilot-output
+
+      - name: Apply only the verified patch and compare the exact tree
+        env:
+          EXPECTED_BASE_SHA: ${{ needs.implement.outputs.base_sha }}
+          EXPECTED_TREE_SHA: ${{ needs.verify.outputs.tree_sha }}
+          EXPECTED_PATCH_SHA256: ${{ needs.verify.outputs.patch_sha256 }}
         run: |
           set -euo pipefail
           PATCH="$RUNNER_TEMP/copilot-output/copilot.patch"
           test -s "$PATCH"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE_SHA"
+          CURRENT_MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test "$CURRENT_MAIN" = "$EXPECTED_BASE_SHA"
+          ACTUAL_PATCH_SHA256="$(sha256sum "$PATCH" | cut -d ' ' -f1)"
+          test "$ACTUAL_PATCH_SHA256" = "$EXPECTED_PATCH_SHA256"
           git apply --check "$PATCH"
           git apply "$PATCH"
           git diff --check
-          if git diff --name-only | grep -E '^\.github/workflows/|^\.github/dependabot\.yml$|^\.github/copilot-instructions\.md$|^AGENTS\.md$'; then
+          if git diff --name-only "$EXPECTED_BASE_SHA" -- .github/workflows .github/dependabot.yml .github/copilot-instructions.md AGENTS.md | grep -q .; then
             echo "Protected automation policy files cannot be changed by this agent." >&2
             exit 1
           fi
-          test -n "$(git status --porcelain)"
+          git add -A
+          ACTUAL_TREE_SHA="$(git write-tree)"
+          test "$ACTUAL_TREE_SHA" = "$EXPECTED_TREE_SHA"
 
       - name: Create isolated branch and commit
         id: publish
         env:
           RUN_ID: ${{ github.run_id }}
+          EXPECTED_BASE_SHA: ${{ needs.implement.outputs.base_sha }}
+          EXPECTED_TREE_SHA: ${{ needs.verify.outputs.tree_sha }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE_SHA"
+          test "$(git write-tree)" = "$EXPECTED_TREE_SHA"
           BRANCH="copilot/implementation-$RUN_ID"
           git switch -c "$BRANCH"
-          git add -A
           git diff --cached --check
           git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "Apply Copilot CLI implementation"
+          CURRENT_MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
+          test "$CURRENT_MAIN" = "$EXPECTED_BASE_SHA"
           git push --set-upstream origin "$BRANCH"
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
@@ -212,6 +296,8 @@ jobs:
           BRANCH: ${{ steps.publish.outputs.branch }}
           RUN_ID: ${{ github.run_id }}
           REPOSITORY: ${{ github.repository }}
+          BASE_SHA: ${{ needs.implement.outputs.base_sha }}
+          VERIFIED_TREE_SHA: ${{ needs.verify.outputs.tree_sha }}
         run: |
           set -euo pipefail
           python - <<'PY'
@@ -223,10 +309,11 @@ jobs:
 
           Automated implementation by GitHub Copilot CLI.
 
-          - Base: `main`
+          - Base commit: `{os.environ["BASE_SHA"]}`
+          - Verified tree: `{os.environ["VERIFIED_TREE_SHA"]}`
           - Run: {os.environ["RUN_ID"]}
           - Implementation branch: `{os.environ["BRANCH"]}`
-          - Verification: the repository verification suite passed before publishing.
+          - Verification: the exact publishable tree passed the repository verification suite in a credential-free job; the publisher independently checks the tree hash and does not execute the patch.
 
           Review the complete diff and CI results before merging.
 

@@ -26,3 +26,9 @@ These instructions apply to the manually dispatched GitHub Actions Copilot CLI a
 
 ## Completion report
 Summarize changed files, implementation decisions, regression coverage, exact verification results, and unresolved issues.
+
+## Evidence and privacy
+- This repository is public. Pull-request text, GitHub Actions logs, and uploaded workflow artifacts may be visible to anyone who can read the repository.
+- Never include secrets, credentials, personal data, or confidential information in task prompts or generated reports.
+- The workflow stores only the final agent response, standard-error diagnostics, and verification outputs. It does not export a full interactive session transcript.
+- Treat all uploaded evidence as public, and keep it limited to information needed to review the implementation and its verification.

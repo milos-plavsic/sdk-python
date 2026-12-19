@@ -370,11 +370,11 @@ jobs:
           PROMPT
           )"
             prompt+=$'\n\n'
-            prompt+="Pinned context: @$WORKSPACE_INPUT/context.json"
+            prompt+="Pinned context: @.copilot-review-input/context.json"
             prompt+=$'\n'
-            prompt+="Assigned manifest: @$WORKSPACE_INPUT/shards/$manifest"
+            prompt+="Assigned manifest: @.copilot-review-input/shards/${manifest##*/}"
             prompt+=$'\n'
-            prompt+="Assigned complete diff: @$WORKSPACE_INPUT/shards/$diff_file"
+            prompt+="Assigned complete diff: @.copilot-review-input/shards/$diff_file"
             prompt+=$'\n'
             prompt+="Use the manifest's exact filenames for the File coverage section."
             run_shard_review "$prompt" "$report_path" "$manifest"
@@ -431,13 +431,13 @@ jobs:
           PROMPT
           )"
           FINAL_PROMPT+=$'\n\n'
-          FINAL_PROMPT+="Pinned context: @$WORKSPACE_INPUT/context.json"
+          FINAL_PROMPT+="Pinned context: @.copilot-review-input/context.json"
           FINAL_PROMPT+=$'\n'
-          FINAL_PROMPT+="Complete file inventory and shard coverage: @$SHARD_DIR/coverage.json"
+          FINAL_PROMPT+="Complete file inventory and shard coverage: @.copilot-review-input/shards/coverage.json"
           FINAL_PROMPT+=$'\n'
           for shard_report in "$REPORT_DIR"/review-*.md; do
             FINAL_PROMPT+=$'\n'
-            FINAL_PROMPT+="Independent shard report: @$shard_report"
+            FINAL_PROMPT+="Independent shard report: @.copilot-review-input/shard-reports/${shard_report##*/}"
           done
 
           if copilot -p "$FINAL_PROMPT" \

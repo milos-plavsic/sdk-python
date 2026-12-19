@@ -245,7 +245,13 @@ jobs:
           git add -A
           TREE_SHA="$(git write-tree)"
           [[ "$TREE_SHA" =~ ^[0-9a-f]{40}$ ]]
-          python -E -S scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" 2>&1 | tee "$RUNNER_TEMP/publish-tree-verification.log"
+          if python -E -S scripts/check.py --artifacts "$RUNNER_TEMP/publish-tree-verification" > "$RUNNER_TEMP/publish-tree-verification.log" 2>&1; then
+            echo "Trusted verification command completed."
+          else
+            CHECK_STATUS=$?
+            echo "Trusted verification failed with exit code $CHECK_STATUS; raw diagnostics will not be streamed or uploaded." >&2
+            exit "$CHECK_STATUS"
+          fi
           AFTER_TEST_TREE_SHA="$(git write-tree)"
           test "$AFTER_TEST_TREE_SHA" = "$TREE_SHA"
           if ! git diff --quiet; then

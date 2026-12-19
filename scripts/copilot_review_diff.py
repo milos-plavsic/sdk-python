@@ -182,9 +182,7 @@ def build_shards(
                 f"Single-file patch for {filename!r} exceeds the safe review limit "
                 f"({len(block)} > {max_file_bytes} bytes)."
             )
-        if current and (
-            len(current) >= max_files or current_bytes + len(block) > max_bytes
-        ):
+        if current and (len(current) >= max_files or current_bytes + len(block) > max_bytes):
             groups.append(current)
             current = []
             current_bytes = 0

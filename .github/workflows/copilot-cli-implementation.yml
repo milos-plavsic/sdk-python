@@ -58,67 +58,25 @@ jobs:
           curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
             https://github.com/github/copilot-cli/releases/download/v1.0.128/copilot-linux-x64.tar.gz \
             --output "$ARCHIVE"
-          printf '%s  %s\n' \
-            '9447e637f62009e9147de6708f147a90104d61bbc1fc8a1ace9de5bea32922db' \
-            "$ARCHIVE" | sha256sum --check --status
-          tar -tzf "$ARCHIVE" >/dev/null
-          mkdir -p "$RUNNER_TEMP/copilot-bin"
-          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP/copilot-bin"
-          test -f "$RUNNER_TEMP/copilot-bin/copilot"
-          chmod 0500 "$RUNNER_TEMP/copilot-bin/copilot"
-          echo "$RUNNER_TEMP/copilot-bin" >> "$GITHUB_PATH"
-          export PATH="$RUNNER_TEMP/copilot-bin:$PATH"
-          copilot --version
-
-      - name: Install checksum-pinned Gitleaks
-        run: |
-          set -euo pipefail
-          ARCHIVE="$RUNNER_TEMP/gitleaks_8.30.1_linux_x64.tar.gz"
-          curl --fail --location --retry 3 --retry-all-errors --silent --show-error \
-            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
-            --output "$ARCHIVE"
-          printf '%s  %s\n' \
-            '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' \
-            "$ARCHIVE" | sha256sum --check --status
-          tar -xzf "$ARCHIVE" -C "$RUNNER_TEMP" gitleaks
-          chmod 0500 "$RUNNER_TEMP/gitleaks"
-          "$RUNNER_TEMP/gitleaks" version
-
-          # Prove the pinned scanner detects a synthetic AWS-shaped key before use.
-          SMOKE_DIR="$RUNNER_TEMP/gitleaks-smoke"
-          mkdir -p "$SMOKE_DIR"
-          SAMPLE_KEY="$(python3 -c 'import secrets; chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; print("".join(secrets.choice(chars) for _ in range(16)))')"
-          printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
-          set +e
-          (cd "$RUNNER_TEMP" && env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR") > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
-          SMOKE_STATUS=$?
-          set -e
-          rm -rf "$SMOKE_DIR"
-          if [[ "$SMOKE_STATUS" -ne 97 ]]; then
-            echo "Gitleaks scanner self-test failed; public artifact publication is disabled." >&2
+          COPILOT_HOME="$RUNNER_TEMP/copilot-auth"
+          install -d -m 0700 "$COPILOT_HOME"
+          trap 'rm -rf -- "$COPILOT_HOME"' EXIT
+          # Feed the token through stdin; neither the login process nor the agent
+          # process receives GitHub token values in its environment.
+          if ! printf '%s' "$GITHUB_TOKEN" | env \
+            -u GITHUB_TOKEN \
+            -u COPILOT_GITHUB_TOKEN \
+            -u GH_TOKEN \
+            -u ACTIONS_RUNTIME_TOKEN \
+            -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+            COPILOT_HOME="$COPILOT_HOME" copilot login --with-token \
+            > "$RUNNER_TEMP/copilot-login.log" 2>&1; then
+            echo "Copilot CLI authentication failed." >&2
             exit 1
           fi
-          echo "Gitleaks scanner self-test passed."
-
-      - name: Implement the requested task
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          BASH_ENV: ${{ runner.temp }}/copilot-shell-env.sh
-          COPILOT_AUTO_UPDATE: 'false'
-          TASK: ${{ inputs.task }}
-        run: |
-          set -euo pipefail
-          REPORT="$RUNNER_TEMP/copilot-report.md"
-          DIAGNOSTICS="$RUNNER_TEMP/copilot-diagnostics.log"
-          : > "$REPORT"
-          : > "$DIAGNOSTICS"
-          test -n "$TASK"
-          printf '%s\n' 'unset GITHUB_TOKEN COPILOT_GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN' > "$BASH_ENV"
-          chmod 400 "$BASH_ENV"
-          if ! BASH_ENV="$BASH_ENV" bash -c 'test -z "${GITHUB_TOKEN:-}" && test -z "${COPILOT_GITHUB_TOKEN:-}" && test -z "${GH_TOKEN:-}" && test -z "${ACTIONS_RUNTIME_TOKEN:-}" && test -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}"'; then
-            echo "Shell token sanitization failed." >&2
-            exit 1
-          fi
+          unset GITHUB_TOKEN COPILOT_GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          find "$COPILOT_HOME" -type d -exec chmod 0700 {} +
+          find "$COPILOT_HOME" -type f -exec chmod 0600 {} +
           PROMPT="$(cat <<'PROMPT'
           You are the implementation agent for this Python SDK repository.
 
@@ -151,11 +109,19 @@ jobs:
           PROMPT
           )"
           PROMPT="$PROMPT"$'\n\nUSER TASK:\n'"$TASK"
-          if copilot -p "$PROMPT" \
+          if env \
+            -u GITHUB_TOKEN \
+            -u COPILOT_GITHUB_TOKEN \
+            -u GH_TOKEN \
+            -u ACTIONS_RUNTIME_TOKEN \
+            -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+            COPILOT_HOME="$COPILOT_HOME" copilot -p "$PROMPT" \
             --silent \
-            --secret-env-vars='GITHUB_TOKEN,COPILOT_GITHUB_TOKEN,GH_TOKEN,ACTIONS_RUNTIME_TOKEN,ACTIONS_ID_TOKEN_REQUEST_TOKEN' \
+            --no-bash-env \
             --available-tools='create,edit,view,grep,glob' \
             --allow-tool=write \
+            --deny-tool="read($COPILOT_HOME)" \
+            --deny-tool="write($COPILOT_HOME)" \
             --no-ask-user \
             > "$REPORT" 2> "$DIAGNOSTICS"; then
             if [[ ! -s "$REPORT" ]]; then
@@ -428,8 +394,16 @@ jobs:
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -m "Apply Copilot CLI implementation"
           CURRENT_MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
-          test "$CURRENT_MAIN" = "$EXPECTED_BASE_SHA"
+          if [[ "$CURRENT_MAIN" != "$EXPECTED_BASE_SHA" ]]; then
+            echo "main moved before the implementation branch could be published." >&2
+            exit 1
+          fi
           git push --set-upstream origin "$BRANCH"
+          CURRENT_MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [[ "$CURRENT_MAIN" != "$EXPECTED_BASE_SHA" ]]; then
+            echo "main moved after the implementation branch push; refusing to open a stale PR." >&2
+            exit 1
+          fi
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
 
       - name: Open draft pull request
@@ -461,10 +435,23 @@ jobs:
           """
           Path(os.environ["RUNNER_TEMP"], "pull-request-body.md").write_text(body, encoding="utf-8")
           PY
-          gh pr create \
+          CURRENT_MAIN="$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$CURRENT_MAIN" != "$BASE_SHA" ]]; then
+            echo "main moved immediately before pull-request creation; refusing stale publication." >&2
+            exit 1
+          fi
+          PR_URL="$(gh pr create \
             --repo "$REPOSITORY" \
             --base main \
             --head "$BRANCH" \
             --draft \
             --title "Copilot CLI implementation ($RUN_ID)" \
-            --body-file "$RUNNER_TEMP/pull-request-body.md"
+            --body-file "$RUNNER_TEMP/pull-request-body.md")"
+          CURRENT_MAIN="$(gh api "repos/$REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$CURRENT_MAIN" != "$BASE_SHA" ]]; then
+            gh pr close "$PR_URL" --repo "$REPOSITORY" \
+              --comment "Closed automatically: main advanced while the verified implementation PR was being created. Re-run the implementation workflow against the new main SHA."
+            echo "main moved during pull-request creation; the stale draft was closed." >&2
+            exit 1
+          fi
+          echo "Published verified draft PR: $PR_URL"

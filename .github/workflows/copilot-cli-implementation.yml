@@ -85,8 +85,12 @@ jobs:
 
           Work only on the user-requested task. Inspect relevant code and tests
           before editing. Make the smallest complete, maintainable change.
-          Add regression tests where applicable. Do not modify existing CI or
-          release workflows, Dependabot configuration, AGENTS.md, or this agent policy.
+          Do not modify scripts/**, tests/**, pyproject.toml, requirements*.txt,
+          generator.json, .gitignore, workflow/Dependabot policy, AGENTS.md, or
+          any test/build/lint/type-check configuration. These are immutable trusted
+          verification inputs in this automated run; report any required change for
+          a separate human-reviewed PR. Do not add sitecustomize.py,
+          usercustomize.py, conftest.py, or .pth files.
           Do not weaken tests, checks, dependency pins, authentication, or
           authorization. Do not access secrets, print environment variables,
           commit, push, create PRs, or attempt to change repository settings.
@@ -182,8 +186,7 @@ jobs:
     if: needs.implement.result == 'success' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    permissions:
-      contents: read
+    permissions: {}
     outputs:
       tree_sha: ${{ steps.verify.outputs.tree_sha }}
       patch_sha256: ${{ steps.verify.outputs.patch_sha256 }}

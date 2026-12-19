@@ -21,11 +21,11 @@ These instructions apply to the manually dispatched GitHub Actions Copilot CLI a
 - Do not perform unrelated cleanup.
 
 ## Verification
-- Run `python scripts/check.py --artifacts "$RUNNER_TEMP/copilot-verification-artifacts"`.
-- Diagnose failures and make no more than three correction passes.
-- Report commands, actual outcomes, environmental limitations, and remaining risks.
-- Never claim a check passed unless its command completed successfully.
-- The workflow independently reruns the full project verification suite before publishing.
+- The implementation job is deliberately non-executing: do not run project code, tests, build tools, linters, type checkers, package managers, or repository verification scripts in that job.
+- You may inspect tests and code statically. Do not represent static inspection as test execution.
+- The separate credential-free verifier restores the verification scripts, tests, and configuration from the exact recorded base commit, then tests the candidate source tree.
+- The publisher is gated on that trusted verification job and independently checks the exact verified tree hash.
+- State that authoritative verification is pending; never claim a check passed unless the separate trusted job completed successfully.
 
 ## Completion report
 Summarize changed files, implementation decisions, regression coverage, exact verification results, and unresolved issues.
@@ -33,5 +33,7 @@ Summarize changed files, implementation decisions, regression coverage, exact ve
 ## Evidence and privacy
 - This repository is public. Pull-request text, GitHub Actions logs, and uploaded workflow artifacts may be visible to anyone who can read the repository.
 - Never include secrets, credentials, personal data, or confidential information in task prompts or generated reports.
-- The workflow stores only the final agent response, standard-error diagnostics, and verification outputs. It does not export a full interactive session transcript.
-- Treat all uploaded evidence as public, and keep it limited to information needed to review the implementation and its verification.
+- The agent response and standard-error diagnostics remain ephemeral on the runner and are not uploaded.
+- Before any public artifact is uploaded, the workflow scans the implementation patch and agent response with a checksum-pinned Gitleaks binary. The credential-free verification job also scans verification logs and built distributions before publishing its evidence artifact. Any scanner finding or scanner error blocks artifact upload and publication.
+- The generated pull-request body contains only fixed workflow metadata (base commit, verified tree, run ID, and branch); it never copies the submitted task text.
+- Treat all uploaded evidence as public. Secret scanning reduces exposure risk but cannot guarantee detection of every possible secret format; never include credentials, personal data, or confidential information in task prompts.

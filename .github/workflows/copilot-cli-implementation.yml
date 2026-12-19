@@ -107,12 +107,12 @@ jobs:
             --no-ask-user \
             > "$REPORT" 2> "$DIAGNOSTICS"; then
             if [[ ! -s "$REPORT" ]]; then
-              printf '%s\\n' 'Copilot CLI completed without a final response.' >> "$DIAGNOSTICS"
+              printf '%s\n' 'Copilot CLI completed without a final response.' >> "$DIAGNOSTICS"
               exit 1
             fi
           else
             copilot_status=$?
-            printf 'Copilot CLI exited with status %s.\\n' "$copilot_status" >> "$DIAGNOSTICS"
+            printf 'Copilot CLI exited with status %s.\n' "$copilot_status" >> "$DIAGNOSTICS"
             exit "$copilot_status"
           fi
 

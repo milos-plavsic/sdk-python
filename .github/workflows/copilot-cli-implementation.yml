@@ -85,9 +85,9 @@ jobs:
 
       - name: Implement the requested task
         env:
-          GITHUB_TOKEN: \${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
           COPILOT_AUTO_UPDATE: 'false'
-          TASK: \${{ inputs.task }}
+          TASK: ${{ inputs.task }}
         run: |
           set -euo pipefail
           REPORT="$RUNNER_TEMP/copilot-report.md"

@@ -67,6 +67,7 @@ jobs:
           test -f "$RUNNER_TEMP/copilot-bin/copilot"
           chmod 0500 "$RUNNER_TEMP/copilot-bin/copilot"
           echo "$RUNNER_TEMP/copilot-bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/copilot-bin:$PATH"
           copilot --version
 
       - name: Install checksum-pinned Gitleaks

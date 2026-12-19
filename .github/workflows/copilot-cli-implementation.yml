@@ -74,7 +74,7 @@ jobs:
             *) echo "Unexpected Copilot CLI version: $COPILOT_VERSION" >&2; exit 1 ;;
           esac
           "$COPILOT_BIN" --help > "$RUNNER_TEMP/copilot-cli-help.txt"
-          for required_flag in --silent --available-tools --allow-tool --deny-tool --no-ask-user; do
+          for required_flag in --silent --no-bash-env --available-tools --allow-tool --deny-tool --no-ask-user; do
             if ! grep -F -- "$required_flag" "$RUNNER_TEMP/copilot-cli-help.txt" >/dev/null; then
               echo "Pinned Copilot CLI does not advertise required option: $required_flag" >&2
               exit 1
@@ -162,6 +162,7 @@ jobs:
             -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
             COPILOT_HOME="$COPILOT_HOME" "$COPILOT_BIN" -p "$PROMPT" \
             --silent \
+            --no-bash-env \
             --available-tools='create,edit,view,grep,glob' \
             --allow-tool=write \
             --deny-tool="read($COPILOT_HOME)" \

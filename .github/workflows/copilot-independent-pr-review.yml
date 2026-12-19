@@ -233,8 +233,9 @@ jobs:
             --silent \
             --no-auto-update \
             --secret-env-vars='GITHUB_TOKEN,COPILOT_GITHUB_TOKEN,GH_TOKEN' \
-            --available-tools='view,grep,glob' \
+            --available-tools='view,grep,glob,task' \
             --allow-tool=read \
+            --agent=code-review \
             --no-ask-user \
             > "$REPORT" 2> "$DIAGNOSTICS"; then
             if [[ ! -s "$REPORT" ]]; then

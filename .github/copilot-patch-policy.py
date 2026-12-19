@@ -134,9 +134,7 @@ def main() -> None:
         reject("the recorded base commit SHA is invalid.")
 
     changes = changed_paths(base_sha)
-    violations = [
-        path for path, _old_mode, _new_mode in changes if is_protected(path)
-    ]
+    violations = [path for path, _old_mode, _new_mode in changes if is_protected(path)]
     if violations:
         sample = ", ".join(repr(path) for path in violations[:10])
         reject(f"patch changes protected verification inputs: {sample}")

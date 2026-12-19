@@ -1,33 +1,134 @@
 """Contains all the data models used in inputs/outputs"""
 
 from .action_unavailability import ActionUnavailability
+from .active_security_policy import ActiveSecurityPolicy
+from .active_security_policy_revision import ActiveSecurityPolicyRevision
 from .actor_view import ActorView
+from .agent_account_candidate import AgentAccountCandidate
+from .agent_catalog_entry import AgentCatalogEntry
+from .agent_identities import AgentIdentities
+from .agent_identity import AgentIdentity
 from .agent_session import AgentSession
 from .agent_session_connection import AgentSessionConnection
 from .agent_session_prompt_type_0 import AgentSessionPromptType0
 from .agent_session_prompt_type_1 import AgentSessionPromptType1
 from .agent_session_target import AgentSessionTarget
 from .agent_vendor import AgentVendor
+from .agent_vendor_connection import AgentVendorConnection
+from .agent_vendor_connection_page import AgentVendorConnectionPage
+from .alarm_watch import AlarmWatch
+from .alarm_watch_alarm import AlarmWatchAlarm
+from .alarm_watch_request import AlarmWatchRequest
+from .alarm_watch_scope import AlarmWatchScope
+from .alarm_watch_setup import AlarmWatchSetup
+from .alarm_watch_view import AlarmWatchView
+from .approval_required_problem import ApprovalRequiredProblem
+from .approved_verification_type_0 import ApprovedVerificationType0
+from .approved_verification_type_1 import ApprovedVerificationType1
+from .approved_verification_type_2 import ApprovedVerificationType2
+from .archive_cluster import ArchiveCluster
 from .assessment_projection import AssessmentProjection
+from .assessment_risk_entity import AssessmentRiskEntity
+from .assessment_service_risk import AssessmentServiceRisk
+from .audit_cadence_config import AuditCadenceConfig
+from .audit_cadence_config_interval_minutes_type_1 import AuditCadenceConfigIntervalMinutesType1
+from .audit_cadence_config_interval_minutes_type_2_type_1 import (
+    AuditCadenceConfigIntervalMinutesType2Type1,
+)
+from .audit_cadence_config_interval_minutes_type_3_type_1 import (
+    AuditCadenceConfigIntervalMinutesType3Type1,
+)
+from .audit_cadence_create import AuditCadenceCreate
+from .audit_cadence_create_interval_minutes_type_1 import AuditCadenceCreateIntervalMinutesType1
+from .audit_cadence_create_interval_minutes_type_2_type_1 import (
+    AuditCadenceCreateIntervalMinutesType2Type1,
+)
+from .audit_cadence_create_interval_minutes_type_3_type_1 import (
+    AuditCadenceCreateIntervalMinutesType3Type1,
+)
+from .audit_cadence_deleted import AuditCadenceDeleted
+from .audit_cadence_firing_view import AuditCadenceFiringView
+from .audit_cadence_mutation_view import AuditCadenceMutationView
+from .audit_status import AuditStatus
 from .author_choice import AuthorChoice
+from .automatic_fix_finding_class import AutomaticFixFindingClass
+from .automatic_fix_rule import AutomaticFixRule
+from .automatic_fix_rule_page import AutomaticFixRulePage
+from .aws_connection_rename import AwsConnectionRename
+from .aws_connection_rename_receipt import AwsConnectionRenameReceipt
+from .aws_scope_view import AwsScopeView
+from .azure_monitor_intake import AzureMonitorIntake
+from .azure_monitor_intake_page import AzureMonitorIntakePage
+from .azure_monitor_refusal import AzureMonitorRefusal
+from .azure_verify_report import AzureVerifyReport
+from .azure_verify_state import AzureVerifyState
+from .bound_repository import BoundRepository
+from .capability_report import CapabilityReport
 from .change_diagram_kind_view import ChangeDiagramKindView
 from .change_diagram_outcome_type_0 import ChangeDiagramOutcomeType0
 from .change_diagram_view import ChangeDiagramView
+from .change_provider import ChangeProvider
 from .change_summary import ChangeSummary
 from .check_file import CheckFile
 from .ci_failure_attribution import CiFailureAttribution
 from .ci_failure_line import CiFailureLine
+from .closed_proposal_problem_type_0 import ClosedProposalProblemType0
+from .closed_proposal_problem_type_1 import ClosedProposalProblemType1
+from .cloud_connection_provider import CloudConnectionProvider
+from .cloud_monitoring_intake import CloudMonitoringIntake
+from .cloud_monitoring_intake_page import CloudMonitoringIntakePage
+from .cloud_monitoring_refusal import CloudMonitoringRefusal
+from .cloud_watch_alarm_type import CloudWatchAlarmType
+from .cluster_revision_ref import ClusterRevisionRef
 from .code_assessment_status_type_0 import CodeAssessmentStatusType0
 from .code_ceiling_stop import CodeCeilingStop
 from .comment_address_evaluation_view import CommentAddressEvaluationView
 from .comment_address_outcome import CommentAddressOutcome
+from .comment_guidance_kind import CommentGuidanceKind
+from .comment_guidance_source import CommentGuidanceSource
 from .comment_reaction import CommentReaction
 from .comment_reaction_view import CommentReactionView
+from .commit_deploy import CommitDeploy
+from .commit_deploy_rollback import CommitDeployRollback
+from .commit_deploy_verifications import CommitDeployVerifications
 from .commit_review_request import CommitReviewRequest
 from .commit_review_response import CommitReviewResponse
+from .commit_rollback_deploy import CommitRollbackDeploy
+from .configuration import Configuration
+from .configuration_apply_receipt import ConfigurationApplyReceipt
+from .configuration_approval import ConfigurationApproval
+from .configuration_change_cited_file import ConfigurationChangeCitedFile
+from .configuration_change_proposal import ConfigurationChangeProposal
+from .configuration_change_proposal_diff import ConfigurationChangeProposalDiff
+from .configuration_error import ConfigurationError
+from .configuration_file_owner import ConfigurationFileOwner
+from .configuration_lock_owner import ConfigurationLockOwner
+from .configuration_operation_description import ConfigurationOperationDescription
+from .configuration_operation_list import ConfigurationOperationList
+from .configuration_operation_summary import ConfigurationOperationSummary
+from .configuration_patch import ConfigurationPatch
+from .configuration_patch_set_type_0 import ConfigurationPatchSetType0
+from .configuration_plan import ConfigurationPlan
+from .configuration_plan_diff_item import ConfigurationPlanDiffItem
+from .configuration_plan_method import ConfigurationPlanMethod
+from .configuration_plan_request import ConfigurationPlanRequest
+from .configuration_plan_request_input import ConfigurationPlanRequestInput
+from .configuration_plan_validation_item import ConfigurationPlanValidationItem
+from .configuration_replacement import ConfigurationReplacement
+from .configuration_schema import ConfigurationSchema
+from .configuration_schema_defs import ConfigurationSchemaDefs
+from .configuration_schema_documents import ConfigurationSchemaDocuments
+from .configuration_schema_settings_item import ConfigurationSchemaSettingsItem
+from .configuration_status import ConfigurationStatus
+from .configuration_violation import ConfigurationViolation
 from .coverage_refused import CoverageRefused
 from .coverage_upload_request import CoverageUploadRequest
 from .coverage_upload_response import CoverageUploadResponse
+from .create_cluster import CreateCluster
+from .custom_organization_role import CustomOrganizationRole
+from .custom_organization_role_grant import CustomOrganizationRoleGrant
+from .custom_organization_role_page import CustomOrganizationRolePage
+from .custom_role_grantee import CustomRoleGrantee
 from .customer_assessment import CustomerAssessment
 from .customer_assessment_detail import CustomerAssessmentDetail
 from .customer_check import CustomerCheck
@@ -36,13 +137,67 @@ from .customer_code_assessment import CustomerCodeAssessment
 from .customer_evidence_ref import CustomerEvidenceRef
 from .customer_finding import CustomerFinding
 from .customer_finding_validation import CustomerFindingValidation
+from .customer_mcp_server_page import CustomerMcpServerPage
+from .customer_mcp_server_summary import CustomerMcpServerSummary
+from .customer_mcp_tool_approval import CustomerMcpToolApproval
 from .customer_review_detail import CustomerReviewDetail
 from .dataset import Dataset
 from .deep_review_escalation import DeepReviewEscalation
 from .deep_review_escalation_status import DeepReviewEscalationStatus
+from .deploy_checkpoint import DeployCheckpoint
+from .deploy_cloud_watch_ecs_service import DeployCloudWatchEcsService
+from .deploy_cloud_watch_signal import DeployCloudWatchSignal
+from .deploy_cloud_watch_signal_dimensions import DeployCloudWatchSignalDimensions
+from .deploy_coverage_checkpoint import DeployCoverageCheckpoint
+from .deploy_monitored_descriptor import DeployMonitoredDescriptor
+from .deploy_monitored_descriptor_labels import DeployMonitoredDescriptorLabels
+from .deploy_signal_compare_as_type_0 import DeploySignalCompareAsType0
+from .deploy_signal_direction import DeploySignalDirection
+from .deploy_signal_field_type_0 import DeploySignalFieldType0
+from .deploy_signal_input import DeploySignalInput
+from .deploy_signal_missing_data import DeploySignalMissingData
+from .deploy_signal_statistic import DeploySignalStatistic
+from .deploy_signals_refused import DeploySignalsRefused
+from .deploy_signals_request import DeploySignalsRequest
+from .deploy_signals_response import DeploySignalsResponse
+from .deploy_watched_signal import DeployWatchedSignal
+from .describe_configuration_operation_map_of_string import (
+    DescribeConfigurationOperationMapOfString,
+)
+from .developer_identity import DeveloperIdentity
+from .developer_provider import DeveloperProvider
+from .disconnect_connection_request_type_0 import DisconnectConnectionRequestType0
+from .disconnect_connection_request_type_1 import DisconnectConnectionRequestType1
+from .disconnect_connection_request_type_2 import DisconnectConnectionRequestType2
+from .disconnect_connection_request_type_3 import DisconnectConnectionRequestType3
+from .disconnect_connection_request_type_4 import DisconnectConnectionRequestType4
+from .disconnect_provider import DisconnectProvider
+from .disconnect_receipt_type_0 import DisconnectReceiptType0
 from .domain_view import DomainView
 from .earlier_open_finding import EarlierOpenFinding
+from .ecs_target import EcsTarget
+from .effective_configuration import EffectiveConfiguration
+from .effective_configuration_settings import EffectiveConfigurationSettings
+from .enterprise_configuration import EnterpriseConfiguration
+from .enterprise_configuration_approval import EnterpriseConfigurationApproval
+from .enterprise_configuration_effective import EnterpriseConfigurationEffective
+from .enterprise_configuration_explain_type_0 import EnterpriseConfigurationExplainType0
+from .enterprise_configuration_overrides import EnterpriseConfigurationOverrides
+from .enterprise_configuration_plan import EnterpriseConfigurationPlan
+from .enterprise_configuration_plan_diff_item import EnterpriseConfigurationPlanDiffItem
+from .enterprise_configuration_plan_request import EnterpriseConfigurationPlanRequest
+from .enterprise_configuration_plan_request_input import EnterpriseConfigurationPlanRequestInput
+from .enterprise_configuration_plan_validation_item import EnterpriseConfigurationPlanValidationItem
+from .enterprise_organization import EnterpriseOrganization
+from .enterprise_organization_page import EnterpriseOrganizationPage
+from .enterprise_rule import EnterpriseRule
+from .enterprise_rule_page import EnterpriseRulePage
 from .environment_check import EnvironmentCheck
+from .environment_list_response import EnvironmentListResponse
+from .environment_summary_item import EnvironmentSummaryItem
+from .environment_sync_status_response import EnvironmentSyncStatusResponse
+from .existing_problem_channel_update import ExistingProblemChannelUpdate
+from .existing_problem_channel_view import ExistingProblemChannelView
 from .export_evidence_kind import ExportEvidenceKind
 from .export_evidence_ref import ExportEvidenceRef
 from .export_finding_lifecycle import ExportFindingLifecycle
@@ -56,6 +211,7 @@ from .file_projection import FileProjection
 from .file_review_request import FileReviewRequest
 from .file_review_response import FileReviewResponse
 from .file_scope import FileScope
+from .filter_bot_app_reference import FilterBotAppReference
 from .filter_choice import FilterChoice
 from .finding_causal_edge_view import FindingCausalEdgeView
 from .finding_causal_graph_view import FindingCausalGraphView
@@ -66,6 +222,7 @@ from .finding_fix_prompt_type_1 import FindingFixPromptType1
 from .finding_outcomes_count import FindingOutcomesCount
 from .finding_outcomes_drilldown import FindingOutcomesDrilldown
 from .finding_outcomes_export_row import FindingOutcomesExportRow
+from .finding_outcomes_fixed_evidence import FindingOutcomesFixedEvidence
 from .finding_outcomes_group_by import FindingOutcomesGroupBy
 from .finding_outcomes_outcome import FindingOutcomesOutcome
 from .finding_outcomes_outcome_count import FindingOutcomesOutcomeCount
@@ -76,18 +233,81 @@ from .finding_outcomes_selector import FindingOutcomesSelector
 from .finding_outcomes_validation_sources import FindingOutcomesValidationSources
 from .finding_placement_view import FindingPlacementView
 from .finding_promotion_view import FindingPromotionView
+from .finding_rule_incident_view import FindingRuleIncidentView
 from .finding_rule_ref_view import FindingRuleRefView
 from .finding_rule_revision_view import FindingRuleRevisionView
 from .finding_support import FindingSupport
 from .finding_validations_export_row import FindingValidationsExportRow
 from .findings_export_row import FindingsExportRow
+from .fix_rule import FixRule
+from .fix_rule_scope import FixRuleScope
+from .fix_rule_update import FixRuleUpdate
+from .found_review import FoundReview
+from .found_review_audit_mode import FoundReviewAuditMode
+from .found_review_kind import FoundReviewKind
+from .found_review_status import FoundReviewStatus
+from .found_reviews import FoundReviews
 from .gate_status import GateStatus
+from .gitlab_connection import GitlabConnection
+from .grantee_kind import GranteeKind
+from .handoff_learning_state_type_0 import HandoffLearningStateType0
+from .handoff_status import HandoffStatus
+from .ignored_file_setting import IgnoredFileSetting
 from .incomplete_cause_type_0 import IncompleteCauseType0
+from .inherited_rule_page import InheritedRulePage
+from .invalid_configuration_problem_type_0 import InvalidConfigurationProblemType0
+from .invalid_file_validation_request import InvalidFileValidationRequest
+from .invalid_plan_request_problem import InvalidPlanRequestProblem
+from .investigations_channel_update import InvestigationsChannelUpdate
+from .investigations_channel_view import InvestigationsChannelView
+from .key_locked_problem_type_0 import KeyLockedProblemType0
+from .key_owned_by_file_problem_type_0 import KeyOwnedByFileProblemType0
+from .kian_inventory_sync_status import KianInventorySyncStatus
+from .kian_sync_state import KianSyncState
+from .learning_decision_action import LearningDecisionAction
+from .learning_decision_handoff import LearningDecisionHandoff
+from .learning_decision_request import LearningDecisionRequest
+from .learning_evidence import LearningEvidence
+from .learning_item import LearningItem
+from .learning_move_reference import LearningMoveReference
+from .learning_page import LearningPage
+from .learning_return import LearningReturn
+from .learning_review_md_move import LearningReviewMdMove
+from .learning_scope_type_0 import LearningScopeType0
+from .learning_scope_type_1 import LearningScopeType1
+from .learning_status import LearningStatus
+from .linked_cloud_connection import LinkedCloudConnection
 from .linked_issue_capture import LinkedIssueCapture
+from .llm_provider import LlmProvider
 from .local_reverification import LocalReverification
 from .local_reverification_outcome import LocalReverificationOutcome
+from .local_stored_check import LocalStoredCheck
 from .matched_local_finding import MatchedLocalFinding
+from .member import Member
+from .memory_change import MemoryChange
+from .memory_entry import MemoryEntry
+from .memory_file_view import MemoryFileView
+from .memory_groups import MemoryGroups
+from .memory_helper_decision import MemoryHelperDecision
+from .memory_helper_entry import MemoryHelperEntry
+from .memory_revision import MemoryRevision
+from .memory_tree import MemoryTree
+from .model_availability import ModelAvailability
+from .model_budget_bound import ModelBudgetBound
+from .model_key_status import ModelKeyStatus
+from .model_warning import ModelWarning
 from .not_assessed_view import NotAssessedView
+from .notification_choice_change import NotificationChoiceChange
+from .notification_default import NotificationDefault
+from .notification_default_patch import NotificationDefaultPatch
+from .notification_defaults import NotificationDefaults
+from .notification_email_domain_page import NotificationEmailDomainPage
+from .notification_google_consent import NotificationGoogleConsent
+from .notification_google_link import NotificationGoogleLink
+from .notification_google_link_availability import NotificationGoogleLinkAvailability
+from .notification_google_status import NotificationGoogleStatus
+from .notification_kind_type_0 import NotificationKindType0
+from .notification_subject_kind_type_0 import NotificationSubjectKindType0
 from .open_finding_counts import OpenFindingCounts
 from .open_item_environment import OpenItemEnvironment
 from .open_items_gap_reason import OpenItemsGapReason
@@ -97,42 +317,123 @@ from .open_items_thread_unknown import OpenItemsThreadUnknown
 from .open_items_threads_type_0 import OpenItemsThreadsType0
 from .open_items_threads_type_1 import OpenItemsThreadsType1
 from .open_items_view import OpenItemsView
+from .organization_api_key import OrganizationApiKey
+from .organization_api_key_page import OrganizationApiKeyPage
+from .organization_billing import OrganizationBilling
+from .organization_connection_group import OrganizationConnectionGroup
+from .organization_connection_row import OrganizationConnectionRow
+from .organization_connection_state import OrganizationConnectionState
+from .organization_connections import OrganizationConnections
+from .organization_member import OrganizationMember
+from .organization_member_page import OrganizationMemberPage
+from .organization_permission import OrganizationPermission
+from .organization_rule import OrganizationRule
+from .organization_rule_entry import OrganizationRuleEntry
+from .organization_rule_page import OrganizationRulePage
+from .organization_setup_status import OrganizationSetupStatus
+from .organization_source import OrganizationSource
+from .organization_sso_status import OrganizationSsoStatus
+from .organization_summary import OrganizationSummary
+from .organization_summary_billing import OrganizationSummaryBilling
 from .outcome import Outcome
 from .pass_projection import PassProjection
 from .patch_review_request import PatchReviewRequest
 from .patch_review_response import PatchReviewResponse
 from .patch_trigger_source import PatchTriggerSource
 from .patch_verification import PatchVerification
+from .personal_notification_channels import PersonalNotificationChannels
+from .personal_notification_choice import PersonalNotificationChoice
+from .personal_notification_email import PersonalNotificationEmail
+from .personal_notification_email_patch import PersonalNotificationEmailPatch
+from .personal_notification_patch_type_0 import PersonalNotificationPatchType0
+from .personal_notification_revision import PersonalNotificationRevision
+from .personal_notification_settings import PersonalNotificationSettings
+from .personal_notification_settings_choices import PersonalNotificationSettingsChoices
+from .personal_notifications import PersonalNotifications
+from .personal_notifications_update import PersonalNotificationsUpdate
+from .personal_subscription import PersonalSubscription
+from .personal_subscription_page import PersonalSubscriptionPage
+from .personal_subscription_problem import PersonalSubscriptionProblem
+from .personal_subscription_update import PersonalSubscriptionUpdate
+from .plan_method import PlanMethod
 from .plan_projection import PlanProjection
+from .population_report import PopulationReport
+from .postgres_catalog_binding_disabled import PostgresCatalogBindingDisabled
+from .postgres_catalog_binding_page import PostgresCatalogBindingPage
+from .postgres_catalog_binding_request import PostgresCatalogBindingRequest
+from .postgres_catalog_binding_settings import PostgresCatalogBindingSettings
+from .postgres_catalog_binding_upload_type_0 import PostgresCatalogBindingUploadType0
+from .postgres_catalog_binding_upload_type_1 import PostgresCatalogBindingUploadType1
+from .postgres_catalog_binding_upload_type_2 import PostgresCatalogBindingUploadType2
+from .postgres_catalog_connection_demand import PostgresCatalogConnectionDemand
 from .problem import Problem
+from .propose_change import ProposeChange
+from .propose_change_parameters import ProposeChangeParameters
 from .prose import Prose
 from .prose_outcome_type_0 import ProseOutcomeType0
 from .provider_wait import ProviderWait
 from .provider_wait_reason import ProviderWaitReason
 from .pull_request_merge_gate import PullRequestMergeGate
 from .questions_unavailable_reason import QuestionsUnavailableReason
+from .recheck_list import RecheckList
+from .recheck_record import RecheckRecord
+from .recheck_request import RecheckRequest
+from .recheck_result import RecheckResult
+from .recorded_comment_guidance import RecordedCommentGuidance
 from .refresh_view import RefreshView
 from .refused_environment import RefusedEnvironment
 from .related_review import RelatedReview
+from .repeated_decline import RepeatedDecline
+from .repository_address import RepositoryAddress
+from .repository_cluster import RepositoryCluster
+from .repository_cluster_member import RepositoryClusterMember
+from .repository_cluster_page import RepositoryClusterPage
+from .repository_configuration_overrides import RepositoryConfigurationOverrides
+from .repository_file_diagnostic import RepositoryFileDiagnostic
+from .repository_file_validation import RepositoryFileValidation
+from .repository_file_validation_problem import RepositoryFileValidationProblem
+from .repository_file_validation_problem_settings import RepositoryFileValidationProblemSettings
+from .repository_file_validation_settings import RepositoryFileValidationSettings
 from .repository_guidance import RepositoryGuidance
+from .repository_list_item import RepositoryListItem
+from .repository_list_item_overrides import RepositoryListItemOverrides
+from .repository_list_page import RepositoryListPage
 from .repository_name import RepositoryName
 from .repository_names import RepositoryNames
+from .repository_override_file_source import RepositoryOverrideFileSource
+from .repository_override_group import RepositoryOverrideGroup
+from .repository_override_item import RepositoryOverrideItem
+from .repository_override_source import RepositoryOverrideSource
+from .repository_scan_ticket_authorization import RepositoryScanTicketAuthorization
+from .request_id_conflict_problem import RequestIdConflictProblem
 from .rerun_response import RerunResponse
 from .review_actions import ReviewActions
+from .review_candidate import ReviewCandidate
+from .review_candidates import ReviewCandidates
 from .review_cost_funding import ReviewCostFunding
 from .review_depth import ReviewDepth
 from .review_diff_stats import ReviewDiffStats
 from .review_filters import ReviewFilters
 from .review_investigation_citation import ReviewInvestigationCitation
 from .review_investigation_finding import ReviewInvestigationFinding
+from .review_md_move_status import ReviewMdMoveStatus
 from .review_open_items import ReviewOpenItems
 from .review_page import ReviewPage
+from .review_posture import ReviewPosture
+from .review_requirement_target import ReviewRequirementTarget
 from .review_routing_view_type_0 import ReviewRoutingViewType0
 from .review_routing_view_type_1 import ReviewRoutingViewType1
 from .review_routing_view_type_2 import ReviewRoutingViewType2
+from .review_rules_applied import ReviewRulesApplied
 from .review_summary import ReviewSummary
 from .reviews_export_row import ReviewsExportRow
+from .revisioned_postgres_catalog_binding import RevisionedPostgresCatalogBinding
+from .revoked_automatic_fix_rule import RevokedAutomaticFixRule
 from .routing_finding_view import RoutingFindingView
+from .rule_applied import RuleApplied
+from .rule_checked_line import RuleCheckedLine
+from .rule_owner import RuleOwner
+from .rule_pinned_file import RulePinnedFile
 from .rule_source import RuleSource
 from .run_now_mode import RunNowMode
 from .run_now_refusal_view_type_0 import RunNowRefusalViewType0
@@ -151,52 +452,177 @@ from .run_now_response import RunNowResponse
 from .run_progress import RunProgress
 from .scan_request_body import ScanRequestBody
 from .scan_response import ScanResponse
+from .scan_ticket_authorization import ScanTicketAuthorization
+from .scan_ticket_destination import ScanTicketDestination
+from .scan_ticket_destination_page import ScanTicketDestinationPage
+from .scim_token import ScimToken
+from .scim_token_page import ScimTokenPage
+from .secret_value import SecretValue
+from .service_account_grant_access import ServiceAccountGrantAccess
+from .service_account_inventory_item import ServiceAccountInventoryItem
+from .service_account_inventory_page import ServiceAccountInventoryPage
+from .service_account_key_metadata import ServiceAccountKeyMetadata
+from .service_account_repository_access import ServiceAccountRepositoryAccess
+from .setup_gap import SetupGap
+from .setup_gap_code import SetupGapCode
+from .setup_gap_scope_type_0 import SetupGapScopeType0
+from .setup_gap_scope_type_1 import SetupGapScopeType1
+from .source_provider import SourceProvider
 from .spend_account_kind import SpendAccountKind
 from .spend_export_row import SpendExportRow
+from .spend_limit_crossing_view import SpendLimitCrossingView
+from .spend_limit_team_view import SpendLimitTeamView
+from .spend_limit_update import SpendLimitUpdate
+from .spend_limit_view import SpendLimitView
+from .spend_limits_view import SpendLimitsView
 from .start_session import StartSession
 from .stop_response import StopResponse
+from .stored_check_outcome import StoredCheckOutcome
+from .stored_check_result import StoredCheckResult
+from .stored_check_result_source import StoredCheckResultSource
+from .stored_rule import StoredRule
+from .stored_rule_owner import StoredRuleOwner
+from .stored_secret import StoredSecret
 from .subject_authorization import SubjectAuthorization
 from .subject_view import SubjectView
+from .submitted_review import SubmittedReview
 from .summary_route import SummaryRoute
 from .thread_observation_freshness import ThreadObservationFreshness
 from .thread_observation_view import ThreadObservationView
 from .thread_provider_state import ThreadProviderState
 from .thread_reply_evidence import ThreadReplyEvidence
+from .ticket_destination_target_type_0 import TicketDestinationTargetType0
+from .ticket_destination_target_type_1 import TicketDestinationTargetType1
+from .ticket_destination_target_type_2 import TicketDestinationTargetType2
 from .untrusted_text import UntrustedText
+from .update_cluster import UpdateCluster
 from .uploaded_report import UploadedReport
+from .validate_repository_configuration import ValidateRepositoryConfiguration
+from .verification_provider import VerificationProvider
+from .verify_connection_request import VerifyConnectionRequest
+from .verify_report import VerifyReport
 from .walkthrough_file_view import WalkthroughFileView
 from .walkthrough_group_view import WalkthroughGroupView
 from .walkthrough_view import WalkthroughView
 
 __all__ = (
     "ActionUnavailability",
+    "ActiveSecurityPolicy",
+    "ActiveSecurityPolicyRevision",
     "ActorView",
+    "AgentAccountCandidate",
+    "AgentCatalogEntry",
+    "AgentIdentities",
+    "AgentIdentity",
     "AgentSession",
     "AgentSessionConnection",
     "AgentSessionPromptType0",
     "AgentSessionPromptType1",
     "AgentSessionTarget",
     "AgentVendor",
+    "AgentVendorConnection",
+    "AgentVendorConnectionPage",
+    "AlarmWatch",
+    "AlarmWatchAlarm",
+    "AlarmWatchRequest",
+    "AlarmWatchScope",
+    "AlarmWatchSetup",
+    "AlarmWatchView",
+    "ApprovalRequiredProblem",
+    "ApprovedVerificationType0",
+    "ApprovedVerificationType1",
+    "ApprovedVerificationType2",
+    "ArchiveCluster",
     "AssessmentProjection",
+    "AssessmentRiskEntity",
+    "AssessmentServiceRisk",
+    "AuditCadenceConfig",
+    "AuditCadenceConfigIntervalMinutesType1",
+    "AuditCadenceConfigIntervalMinutesType2Type1",
+    "AuditCadenceConfigIntervalMinutesType3Type1",
+    "AuditCadenceCreate",
+    "AuditCadenceCreateIntervalMinutesType1",
+    "AuditCadenceCreateIntervalMinutesType2Type1",
+    "AuditCadenceCreateIntervalMinutesType3Type1",
+    "AuditCadenceDeleted",
+    "AuditCadenceFiringView",
+    "AuditCadenceMutationView",
+    "AuditStatus",
     "AuthorChoice",
+    "AutomaticFixFindingClass",
+    "AutomaticFixRule",
+    "AutomaticFixRulePage",
+    "AwsConnectionRename",
+    "AwsConnectionRenameReceipt",
+    "AwsScopeView",
+    "AzureMonitorIntake",
+    "AzureMonitorIntakePage",
+    "AzureMonitorRefusal",
+    "AzureVerifyReport",
+    "AzureVerifyState",
+    "BoundRepository",
+    "CapabilityReport",
     "ChangeDiagramKindView",
     "ChangeDiagramOutcomeType0",
     "ChangeDiagramView",
+    "ChangeProvider",
     "ChangeSummary",
     "CheckFile",
     "CiFailureAttribution",
     "CiFailureLine",
+    "ClosedProposalProblemType0",
+    "ClosedProposalProblemType1",
+    "CloudConnectionProvider",
+    "CloudMonitoringIntake",
+    "CloudMonitoringIntakePage",
+    "CloudMonitoringRefusal",
+    "CloudWatchAlarmType",
+    "ClusterRevisionRef",
     "CodeAssessmentStatusType0",
     "CodeCeilingStop",
     "CommentAddressEvaluationView",
     "CommentAddressOutcome",
+    "CommentGuidanceKind",
+    "CommentGuidanceSource",
     "CommentReaction",
     "CommentReactionView",
+    "CommitDeploy",
+    "CommitDeployRollback",
+    "CommitDeployVerifications",
     "CommitReviewRequest",
     "CommitReviewResponse",
+    "CommitRollbackDeploy",
+    "Configuration",
+    "ConfigurationApplyReceipt",
+    "ConfigurationApproval",
+    "ConfigurationChangeCitedFile",
+    "ConfigurationChangeProposal",
+    "ConfigurationChangeProposalDiff",
+    "ConfigurationError",
+    "ConfigurationFileOwner",
+    "ConfigurationLockOwner",
+    "ConfigurationOperationDescription",
+    "ConfigurationOperationList",
+    "ConfigurationOperationSummary",
+    "ConfigurationPatch",
+    "ConfigurationPatchSetType0",
+    "ConfigurationPlan",
+    "ConfigurationPlanDiffItem",
+    "ConfigurationPlanMethod",
+    "ConfigurationPlanRequest",
+    "ConfigurationPlanRequestInput",
+    "ConfigurationPlanValidationItem",
+    "ConfigurationReplacement",
+    "ConfigurationSchema",
+    "ConfigurationSchemaDefs",
+    "ConfigurationSchemaDocuments",
+    "ConfigurationSchemaSettingsItem",
+    "ConfigurationStatus",
+    "ConfigurationViolation",
     "CoverageRefused",
     "CoverageUploadRequest",
     "CoverageUploadResponse",
+    "CreateCluster",
     "CustomerAssessment",
     "CustomerAssessmentDetail",
     "CustomerCheck",
@@ -205,13 +631,69 @@ __all__ = (
     "CustomerEvidenceRef",
     "CustomerFinding",
     "CustomerFindingValidation",
+    "CustomerMcpServerPage",
+    "CustomerMcpServerSummary",
+    "CustomerMcpToolApproval",
     "CustomerReviewDetail",
+    "CustomOrganizationRole",
+    "CustomOrganizationRoleGrant",
+    "CustomOrganizationRolePage",
+    "CustomRoleGrantee",
     "Dataset",
     "DeepReviewEscalation",
     "DeepReviewEscalationStatus",
+    "DeployCheckpoint",
+    "DeployCloudWatchEcsService",
+    "DeployCloudWatchSignal",
+    "DeployCloudWatchSignalDimensions",
+    "DeployCoverageCheckpoint",
+    "DeployMonitoredDescriptor",
+    "DeployMonitoredDescriptorLabels",
+    "DeploySignalCompareAsType0",
+    "DeploySignalDirection",
+    "DeploySignalFieldType0",
+    "DeploySignalInput",
+    "DeploySignalMissingData",
+    "DeploySignalsRefused",
+    "DeploySignalsRequest",
+    "DeploySignalsResponse",
+    "DeploySignalStatistic",
+    "DeployWatchedSignal",
+    "DescribeConfigurationOperationMapOfString",
+    "DeveloperIdentity",
+    "DeveloperProvider",
+    "DisconnectConnectionRequestType0",
+    "DisconnectConnectionRequestType1",
+    "DisconnectConnectionRequestType2",
+    "DisconnectConnectionRequestType3",
+    "DisconnectConnectionRequestType4",
+    "DisconnectProvider",
+    "DisconnectReceiptType0",
     "DomainView",
     "EarlierOpenFinding",
+    "EcsTarget",
+    "EffectiveConfiguration",
+    "EffectiveConfigurationSettings",
+    "EnterpriseConfiguration",
+    "EnterpriseConfigurationApproval",
+    "EnterpriseConfigurationEffective",
+    "EnterpriseConfigurationExplainType0",
+    "EnterpriseConfigurationOverrides",
+    "EnterpriseConfigurationPlan",
+    "EnterpriseConfigurationPlanDiffItem",
+    "EnterpriseConfigurationPlanRequest",
+    "EnterpriseConfigurationPlanRequestInput",
+    "EnterpriseConfigurationPlanValidationItem",
+    "EnterpriseOrganization",
+    "EnterpriseOrganizationPage",
+    "EnterpriseRule",
+    "EnterpriseRulePage",
     "EnvironmentCheck",
+    "EnvironmentListResponse",
+    "EnvironmentSummaryItem",
+    "EnvironmentSyncStatusResponse",
+    "ExistingProblemChannelUpdate",
+    "ExistingProblemChannelView",
     "ExportEvidenceKind",
     "ExportEvidenceRef",
     "ExportFindingLifecycle",
@@ -225,6 +707,7 @@ __all__ = (
     "FileReviewRequest",
     "FileReviewResponse",
     "FileScope",
+    "FilterBotAppReference",
     "FilterChoice",
     "FindingCausalEdgeView",
     "FindingCausalGraphView",
@@ -235,6 +718,7 @@ __all__ = (
     "FindingOutcomesCount",
     "FindingOutcomesDrilldown",
     "FindingOutcomesExportRow",
+    "FindingOutcomesFixedEvidence",
     "FindingOutcomesGroupBy",
     "FindingOutcomesOutcome",
     "FindingOutcomesOutcomeCount",
@@ -245,18 +729,81 @@ __all__ = (
     "FindingOutcomesValidationSources",
     "FindingPlacementView",
     "FindingPromotionView",
+    "FindingRuleIncidentView",
     "FindingRuleRefView",
     "FindingRuleRevisionView",
     "FindingsExportRow",
     "FindingSupport",
     "FindingValidationsExportRow",
+    "FixRule",
+    "FixRuleScope",
+    "FixRuleUpdate",
+    "FoundReview",
+    "FoundReviewAuditMode",
+    "FoundReviewKind",
+    "FoundReviews",
+    "FoundReviewStatus",
     "GateStatus",
+    "GitlabConnection",
+    "GranteeKind",
+    "HandoffLearningStateType0",
+    "HandoffStatus",
+    "IgnoredFileSetting",
     "IncompleteCauseType0",
+    "InheritedRulePage",
+    "InvalidConfigurationProblemType0",
+    "InvalidFileValidationRequest",
+    "InvalidPlanRequestProblem",
+    "InvestigationsChannelUpdate",
+    "InvestigationsChannelView",
+    "KeyLockedProblemType0",
+    "KeyOwnedByFileProblemType0",
+    "KianInventorySyncStatus",
+    "KianSyncState",
+    "LearningDecisionAction",
+    "LearningDecisionHandoff",
+    "LearningDecisionRequest",
+    "LearningEvidence",
+    "LearningItem",
+    "LearningMoveReference",
+    "LearningPage",
+    "LearningReturn",
+    "LearningReviewMdMove",
+    "LearningScopeType0",
+    "LearningScopeType1",
+    "LearningStatus",
+    "LinkedCloudConnection",
     "LinkedIssueCapture",
+    "LlmProvider",
     "LocalReverification",
     "LocalReverificationOutcome",
+    "LocalStoredCheck",
     "MatchedLocalFinding",
+    "Member",
+    "MemoryChange",
+    "MemoryEntry",
+    "MemoryFileView",
+    "MemoryGroups",
+    "MemoryHelperDecision",
+    "MemoryHelperEntry",
+    "MemoryRevision",
+    "MemoryTree",
+    "ModelAvailability",
+    "ModelBudgetBound",
+    "ModelKeyStatus",
+    "ModelWarning",
     "NotAssessedView",
+    "NotificationChoiceChange",
+    "NotificationDefault",
+    "NotificationDefaultPatch",
+    "NotificationDefaults",
+    "NotificationEmailDomainPage",
+    "NotificationGoogleConsent",
+    "NotificationGoogleLink",
+    "NotificationGoogleLinkAvailability",
+    "NotificationGoogleStatus",
+    "NotificationKindType0",
+    "NotificationSubjectKindType0",
     "OpenFindingCounts",
     "OpenItemEnvironment",
     "OpenItemsGapReason",
@@ -266,42 +813,123 @@ __all__ = (
     "OpenItemsThreadsType1",
     "OpenItemsThreadUnknown",
     "OpenItemsView",
+    "OrganizationApiKey",
+    "OrganizationApiKeyPage",
+    "OrganizationBilling",
+    "OrganizationConnectionGroup",
+    "OrganizationConnectionRow",
+    "OrganizationConnections",
+    "OrganizationConnectionState",
+    "OrganizationMember",
+    "OrganizationMemberPage",
+    "OrganizationPermission",
+    "OrganizationRule",
+    "OrganizationRuleEntry",
+    "OrganizationRulePage",
+    "OrganizationSetupStatus",
+    "OrganizationSource",
+    "OrganizationSsoStatus",
+    "OrganizationSummary",
+    "OrganizationSummaryBilling",
     "Outcome",
     "PassProjection",
     "PatchReviewRequest",
     "PatchReviewResponse",
     "PatchTriggerSource",
     "PatchVerification",
+    "PersonalNotificationChannels",
+    "PersonalNotificationChoice",
+    "PersonalNotificationEmail",
+    "PersonalNotificationEmailPatch",
+    "PersonalNotificationPatchType0",
+    "PersonalNotificationRevision",
+    "PersonalNotifications",
+    "PersonalNotificationSettings",
+    "PersonalNotificationSettingsChoices",
+    "PersonalNotificationsUpdate",
+    "PersonalSubscription",
+    "PersonalSubscriptionPage",
+    "PersonalSubscriptionProblem",
+    "PersonalSubscriptionUpdate",
+    "PlanMethod",
     "PlanProjection",
+    "PopulationReport",
+    "PostgresCatalogBindingDisabled",
+    "PostgresCatalogBindingPage",
+    "PostgresCatalogBindingRequest",
+    "PostgresCatalogBindingSettings",
+    "PostgresCatalogBindingUploadType0",
+    "PostgresCatalogBindingUploadType1",
+    "PostgresCatalogBindingUploadType2",
+    "PostgresCatalogConnectionDemand",
     "Problem",
+    "ProposeChange",
+    "ProposeChangeParameters",
     "Prose",
     "ProseOutcomeType0",
     "ProviderWait",
     "ProviderWaitReason",
     "PullRequestMergeGate",
     "QuestionsUnavailableReason",
+    "RecheckList",
+    "RecheckRecord",
+    "RecheckRequest",
+    "RecheckResult",
+    "RecordedCommentGuidance",
     "RefreshView",
     "RefusedEnvironment",
     "RelatedReview",
+    "RepeatedDecline",
+    "RepositoryAddress",
+    "RepositoryCluster",
+    "RepositoryClusterMember",
+    "RepositoryClusterPage",
+    "RepositoryConfigurationOverrides",
+    "RepositoryFileDiagnostic",
+    "RepositoryFileValidation",
+    "RepositoryFileValidationProblem",
+    "RepositoryFileValidationProblemSettings",
+    "RepositoryFileValidationSettings",
     "RepositoryGuidance",
+    "RepositoryListItem",
+    "RepositoryListItemOverrides",
+    "RepositoryListPage",
     "RepositoryName",
     "RepositoryNames",
+    "RepositoryOverrideFileSource",
+    "RepositoryOverrideGroup",
+    "RepositoryOverrideItem",
+    "RepositoryOverrideSource",
+    "RepositoryScanTicketAuthorization",
+    "RequestIdConflictProblem",
     "RerunResponse",
     "ReviewActions",
+    "ReviewCandidate",
+    "ReviewCandidates",
     "ReviewCostFunding",
     "ReviewDepth",
     "ReviewDiffStats",
     "ReviewFilters",
     "ReviewInvestigationCitation",
     "ReviewInvestigationFinding",
+    "ReviewMdMoveStatus",
     "ReviewOpenItems",
     "ReviewPage",
+    "ReviewPosture",
+    "ReviewRequirementTarget",
     "ReviewRoutingViewType0",
     "ReviewRoutingViewType1",
     "ReviewRoutingViewType2",
+    "ReviewRulesApplied",
     "ReviewsExportRow",
     "ReviewSummary",
+    "RevisionedPostgresCatalogBinding",
+    "RevokedAutomaticFixRule",
     "RoutingFindingView",
+    "RuleApplied",
+    "RuleCheckedLine",
+    "RuleOwner",
+    "RulePinnedFile",
     "RuleSource",
     "RunNowMode",
     "RunNowRefusalViewType0",
@@ -320,19 +948,55 @@ __all__ = (
     "RunProgress",
     "ScanRequestBody",
     "ScanResponse",
+    "ScanTicketAuthorization",
+    "ScanTicketDestination",
+    "ScanTicketDestinationPage",
+    "ScimToken",
+    "ScimTokenPage",
+    "SecretValue",
+    "ServiceAccountGrantAccess",
+    "ServiceAccountInventoryItem",
+    "ServiceAccountInventoryPage",
+    "ServiceAccountKeyMetadata",
+    "ServiceAccountRepositoryAccess",
+    "SetupGap",
+    "SetupGapCode",
+    "SetupGapScopeType0",
+    "SetupGapScopeType1",
+    "SourceProvider",
     "SpendAccountKind",
     "SpendExportRow",
+    "SpendLimitCrossingView",
+    "SpendLimitsView",
+    "SpendLimitTeamView",
+    "SpendLimitUpdate",
+    "SpendLimitView",
     "StartSession",
     "StopResponse",
+    "StoredCheckOutcome",
+    "StoredCheckResult",
+    "StoredCheckResultSource",
+    "StoredRule",
+    "StoredRuleOwner",
+    "StoredSecret",
     "SubjectAuthorization",
     "SubjectView",
+    "SubmittedReview",
     "SummaryRoute",
     "ThreadObservationFreshness",
     "ThreadObservationView",
     "ThreadProviderState",
     "ThreadReplyEvidence",
+    "TicketDestinationTargetType0",
+    "TicketDestinationTargetType1",
+    "TicketDestinationTargetType2",
     "UntrustedText",
+    "UpdateCluster",
     "UploadedReport",
+    "ValidateRepositoryConfiguration",
+    "VerificationProvider",
+    "VerifyConnectionRequest",
+    "VerifyReport",
     "WalkthroughFileView",
     "WalkthroughGroupView",
     "WalkthroughView",

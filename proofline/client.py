@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import math
-from asyncio import sleep as async_sleep
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from datetime import datetime, timedelta
 from string import hexdigits
-from time import monotonic, sleep
+from time import sleep
 from types import TracebackType
-from typing import Any, Self, TypedDict, TypeVar, Unpack, cast
+from typing import Any, Self, TypedDict, TypeVar, Unpack, cast, get_args
 from urllib.parse import quote
 from uuid import UUID
 
 import httpx2
+from anyio import sleep as async_sleep
 from pydantic import SecretStr
 
 from . import _transport
@@ -105,16 +107,21 @@ _REVIEW_ROUTING_MODELS: _ReviewRoutingModels = (
 
 class ReviewFilters(TypedDict, total=False):
     attention: str | None
+    audits: str | None
     author: str | None
     cursor: str | None
     environment: UUID | None
+    exclude_status: str | None
     findings: str | None
+    include_filters: bool | None
     kind: str | None
     limit: int | None
+    merge_request_title: str | None
     query: str | None
     repository: UUID | None
     search: str | None
     status: str | None
+    weekly_runs: bool | None
 
 
 def _decoded(
@@ -180,17 +187,84 @@ def _next_cursor(page: ReviewPage, seen: set[str]) -> str | None:
     return cursor
 
 
-def _pagination_limit(resource: str = "Review") -> ProoflineError:
-    return ProoflineError(
-        0,
-        "urn:proofline:sdk:pagination-limit",
-        f"{resource} pagination reached the configured bound.",
+def _pagination_limit(detail: str) -> ProoflineError:
+    return ProoflineError(0, "urn:proofline:sdk:pagination-limit", detail)
+
+
+def _review_item_limit(max_items: int) -> ProoflineError:
+    return _pagination_limit(
+        f"Review pagination stopped at max_items={max_items} with more reviews remaining."
+    )
+
+
+def _review_page_limit(max_pages: int) -> ProoflineError:
+    return _pagination_limit(
+        f"Review pagination stopped at max_pages={max_pages} with more pages remaining."
+    )
+
+
+def _export_pages_exhausted(max_pages: int) -> ProoflineError:
+    return _pagination_limit(
+        f"Export pagination stopped at max_pages={max_pages} with a cursor remaining; "
+        "pass the last page's next_cursor as cursor= to resume."
     )
 
 
 def _export_page_limit(max_pages: int) -> None:
     if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 1_000:
         raise ValueError("Export pagination requires max_pages 1..1000.")
+
+
+# RFC3339 only: a calendar date, a time, and an explicit offset. ISO week dates
+# (2026-W50-4T00:00:00Z) and other ISO 8601 forms are not accepted here.
+RFC3339 = re.compile(r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})")
+NAIVE_INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?")
+
+
+FRACTION = re.compile(r"\.(\d+)")
+
+
+def _export_instant(value: str, name: str) -> tuple[datetime, int]:
+    if not isinstance(value, str) or not (
+        RFC3339.fullmatch(value) or NAIVE_INSTANT.fullmatch(value)
+    ):
+        raise ValueError(f"Export {name} must be an RFC3339 timestamp.")
+    if NAIVE_INSTANT.fullmatch(value):
+        raise ValueError(f"Export {name} must include a timezone.")
+    # datetime keeps microseconds only; carry the digits past the sixth as
+    # nanoseconds so ordering stays exact for sub-microsecond timestamps, and
+    # hand the parser a fraction it can represent.
+    fraction = FRACTION.search(value)
+    digits = fraction.group(1) if fraction else ""
+    extra = int(digits[6:9].ljust(3, "0")) if len(digits) > 6 else 0
+    parsable = value
+    if fraction is not None and len(digits) > 6:
+        parsable = f"{value[: fraction.start()]}.{digits[:6]}{value[fraction.end() :]}"
+    try:
+        instant = datetime.fromisoformat(parsable.replace("z", "Z").replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"Export {name} must be an RFC3339 timestamp.") from None
+    return instant, extra
+
+
+def _export_dataset(dataset: str) -> None:
+    datasets = get_args(ExportDataset)
+    if dataset not in datasets:
+        raise ValueError(f"Unknown export dataset {dataset!r}. Use one of: {', '.join(datasets)}.")
+
+
+def _export_window(from_time: str, to_time: str) -> None:
+    start, start_nanos = _export_instant(from_time, "from")
+    end, end_nanos = _export_instant(to_time, "to")
+    if end < start or (end == start and end_nanos <= start_nanos):
+        raise ValueError("Export windows must end after they start.")
+    if start_nanos or end_nanos:
+        # A timestamp finer than a microsecond is compared by the API, which
+        # keeps nanosecond precision; the span check here would be off by the
+        # truncated fraction, so leave the length of the window to the service.
+        return
+    if end - start > timedelta(days=31):
+        raise ValueError("Export windows cover at most 31 days.")
 
 
 def _export_next_cursor(page: ExportPage, seen: set[str]) -> str | None:
@@ -279,16 +353,10 @@ class ProoflineClient(Operations):
         group_by: str | None = None,
     ) -> ExportPage:
         """Read one export page. Repeat with next_cursor and the same filters."""
-        if dataset not in (
-            "reviews",
-            "finding_outcomes",
-            "finding_validations",
-            "spend",
-            "findings",
-        ):
-            raise ValueError("Unknown export dataset.")
+        _export_dataset(dataset)
         if format not in ("csv", "ndjson"):
             raise ValueError("Export format must be csv or ndjson.")
+        _export_window(from_time, to_time)
         params = {"from": from_time, "to": to_time, "format": format}
         if cursor is not None:
             params["cursor"] = cursor
@@ -333,7 +401,7 @@ class ProoflineClient(Operations):
             yield page
             if cursor is None:
                 return
-        raise _pagination_limit("Export")
+        raise _export_pages_exhausted(max_pages)
 
     def list_reviews(self, organization_id: UUID, **filters: Unpack[ReviewFilters]) -> ReviewPage:
         return self._call(list_reviews.sync_detailed, ReviewPage, organization_id, **filters)
@@ -529,14 +597,14 @@ class ProoflineClient(Operations):
             page = self.list_reviews(organization_id, **params)
             for item in page.items:
                 if count == max_items:
-                    raise _pagination_limit()
+                    raise _review_item_limit(max_items)
                 yield item
                 count += 1
             cursor = _next_cursor(page, seen)
             if cursor is None:
                 return
             params["cursor"] = cursor
-        raise _pagination_limit()
+        raise _review_page_limit(max_pages)
 
     def wait_for_review(
         self,
@@ -560,27 +628,29 @@ class ProoflineClient(Operations):
         _head_commit(head_commit_sha)
         url = _review_url(self._base_url, organization_id, review_id)
         last: CustomerReviewDetail | None = None
-        deadline = _transport.DEADLINE.set(monotonic() + timeout)
         interval = 5.0
-        try:
-            while (_transport.remaining() or 0) > 0:
+        with _transport.review_wait_budget(timeout):
+            while timeout == 0 or (_transport.remaining() or 0) > 0:
                 try:
                     last = self.get_review(organization_id, review_id)
+                except _transport.RetryDeadlineExceeded:
+                    break
                 except ProoflineError as error:
-                    if error.status == 0 and (_transport.remaining() or 0) <= 0:
+                    if timeout > 0 and error.status == 0 and (_transport.remaining() or 0) <= 0:
                         break
                     raise
-                if (_transport.remaining() or 0) <= 0:
-                    break
                 result = outcome(last, url, review_id=review_id, head_commit_sha=head_commit_sha)
                 if result is not None:
                     return result
-                sleep(min(interval, _transport.remaining() or 0))
+                budget = _transport.remaining()
+                if timeout == 0 or not budget:
+                    break
+                sleep(min(interval, budget))
                 interval = min(60, interval * 2)
-            timed_out = outcome(last, url, "TIMED_OUT", head_commit_sha=head_commit_sha)
+            timed_out = outcome(
+                last, url, "TIMED_OUT", review_id=review_id, head_commit_sha=head_commit_sha
+            )
             return timed_out or ReviewOutcome("TIMED_OUT", url)
-        finally:
-            _transport.DEADLINE.reset(deadline)
 
 
 class AsyncProoflineClient(AsyncOperations):
@@ -649,16 +719,10 @@ class AsyncProoflineClient(AsyncOperations):
         group_by: str | None = None,
     ) -> ExportPage:
         """Read one export page. Repeat with next_cursor and the same filters."""
-        if dataset not in (
-            "reviews",
-            "finding_outcomes",
-            "finding_validations",
-            "spend",
-            "findings",
-        ):
-            raise ValueError("Unknown export dataset.")
+        _export_dataset(dataset)
         if format not in ("csv", "ndjson"):
             raise ValueError("Export format must be csv or ndjson.")
+        _export_window(from_time, to_time)
         params = {"from": from_time, "to": to_time, "format": format}
         if cursor is not None:
             params["cursor"] = cursor
@@ -703,7 +767,7 @@ class AsyncProoflineClient(AsyncOperations):
             yield page
             if cursor is None:
                 return
-        raise _pagination_limit("Export")
+        raise _export_pages_exhausted(max_pages)
 
     async def list_reviews(
         self, organization_id: UUID, **filters: Unpack[ReviewFilters]
@@ -924,14 +988,14 @@ class AsyncProoflineClient(AsyncOperations):
             page = await self.list_reviews(organization_id, **params)
             for item in page.items:
                 if count == max_items:
-                    raise _pagination_limit()
+                    raise _review_item_limit(max_items)
                 yield item
                 count += 1
             cursor = _next_cursor(page, seen)
             if cursor is None:
                 return
             params["cursor"] = cursor
-        raise _pagination_limit()
+        raise _review_page_limit(max_pages)
 
     async def wait_for_review(
         self,
@@ -946,24 +1010,26 @@ class AsyncProoflineClient(AsyncOperations):
         _head_commit(head_commit_sha)
         url = _review_url(self._base_url, organization_id, review_id)
         last: CustomerReviewDetail | None = None
-        deadline = _transport.DEADLINE.set(monotonic() + timeout)
         interval = 5.0
-        try:
-            while (_transport.remaining() or 0) > 0:
+        with _transport.review_wait_budget(timeout):
+            while timeout == 0 or (_transport.remaining() or 0) > 0:
                 try:
                     last = await self.get_review(organization_id, review_id)
+                except _transport.RetryDeadlineExceeded:
+                    break
                 except ProoflineError as error:
-                    if error.status == 0 and (_transport.remaining() or 0) <= 0:
+                    if timeout > 0 and error.status == 0 and (_transport.remaining() or 0) <= 0:
                         break
                     raise
-                if (_transport.remaining() or 0) <= 0:
-                    break
                 result = outcome(last, url, review_id=review_id, head_commit_sha=head_commit_sha)
                 if result is not None:
                     return result
-                await async_sleep(min(interval, _transport.remaining() or 0))
+                budget = _transport.remaining()
+                if timeout == 0 or not budget:
+                    break
+                await async_sleep(min(interval, budget))
                 interval = min(60, interval * 2)
-            timed_out = outcome(last, url, "TIMED_OUT", head_commit_sha=head_commit_sha)
+            timed_out = outcome(
+                last, url, "TIMED_OUT", review_id=review_id, head_commit_sha=head_commit_sha
+            )
             return timed_out or ReviewOutcome("TIMED_OUT", url)
-        finally:
-            _transport.DEADLINE.reset(deadline)

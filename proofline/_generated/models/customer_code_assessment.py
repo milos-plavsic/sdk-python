@@ -22,7 +22,7 @@ T = TypeVar("T", bound="CustomerCodeAssessment")
 @_attrs_define
 class CustomerCodeAssessment:
     """The review's code assessment as it recorded its run. Its findings
-    rest on the pinned code alone, never on World evidence.
+    rest on the pinned code alone, never on infrastructure evidence.
 
        Attributes:
            base_commit_sha (str): The base commit the code assessment compared the head with.
@@ -44,9 +44,19 @@ class CustomerCodeAssessment:
                 `POLICY_EXCLUDED`, `EVIDENCE_UNAVAILABLE`, `HYPOTHESES_UNRESOLVED` or
                 `MODEL_BUDGET_EXHAUSTED`. Null otherwise.
            reason_codes (list[str] | None | Unset): Public causes of an `INCOMPLETE` code assessment: `OUT_OF_CREDITS`
-                when credits refused its model, and `MODEL_ANSWER_WITHHELD` when the
-                credential mask withheld its model's answer after the source was read.
-                Absent otherwise; other recorded details stay private.
+                when credits refused its model, `MODEL_ANSWER_WITHHELD` when the
+                credential mask withheld its model's answer after the source was read,
+                `SPEND_LIMIT_REACHED` when a monthly spend limit refused it,
+                `GITHUB_REFUSED` when GitHub refused its read of the repository,
+                `PROVIDER_UNUSABLE` when the model provider rejected the organization's
+                configured API key, and `MODEL_<cause>` when its model binding did not
+                resolve. An `EXCLUDED` code assessment names why it read nothing:
+                `NOT_SAMPLED` when the pull request is outside the share that gets an
+                automatic review, `CONFIGURATION_EXCLUDED` when the repository's review
+                configuration excluded the change, `PROTECTED_MERGE` when the head adds
+                no changes of its own, and `FORK_PULL_REQUEST` when a fork's pull
+                request waits for a seated user's request. Absent otherwise; other
+                recorded details stay private.
            started_at (datetime.datetime | None | Unset): When the code assessment started. Null until it starts.
     """
 

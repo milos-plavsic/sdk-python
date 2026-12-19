@@ -29,9 +29,17 @@ class {{ prefix }}Operations:
 {% endif %}
 {% endfor %}
 {% set result = success.types | unique | join(" | ") %}
-    {{ "async " if prefix else "" }}def {{ endpoint.name }}(self,
+{% set has_etag = endpoint.name in etag_operations %}
+{# Keep the original configuration reads body-only in both clients. #}
+{% if has_etag and endpoint.name in ("get_config", "get_repo_config") %}
+{% set variants = [(endpoint.name, false), (endpoint.name ~ "_with_revision", true)] %}
+{% else %}
+{% set variants = [(endpoint.name, has_etag)] %}
+{% endif %}
+{% for method_name, etag in variants %}
+    {{ "async " if prefix else "" }}def {{ method_name }}(self,
         {{ arguments(endpoint, include_client=False) | indent(8) }}
-    ) -> {{ result }}:
+    ) -> {{ "_transport.RevisionResponse[" ~ result ~ "]" if etag else result }}:
         with _transport.operation_errors():
             response = {{ "await " if prefix else "" }}operation_{{ endpoint.name }}.{{ function }}(
                 client=self._api,
@@ -39,7 +47,12 @@ class {{ prefix }}Operations:
             )
             if not ({{ success.statuses | join(" or ") }}):
                 raise _transport.invalid_response()
+{% if etag %}
+            return _transport.RevisionResponse(cast({{ result }}, response.parsed), response.headers.get("ETag"))
+{% else %}
             return cast({{ result }}, response.parsed)
+{% endif %}
 
+{% endfor %}
 {% endfor %}
 {% endfor %}

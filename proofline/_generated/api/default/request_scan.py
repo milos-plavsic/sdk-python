@@ -73,18 +73,21 @@ def sync_detailed(
     client: AuthenticatedClient,
     body: ScanRequestBody,
 ) -> Response[Problem | RunNowRefused | ScanResponse]:
-    """Scan a repository revision
+    """Request a whole-repository review of a revision
 
-     Scans the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
-    records that resolution. Requires live GitHub write access, and `budget_credits` at most the
-    organization's on-demand scan limit; a limit of 0 turns on-demand scans off. Sending the same
-    `request_id` again returns the first resolution. Results remain in Proofline and are never posted to
-    GitHub.
+     Reviews the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
+    records that resolution. Whole-repository reviews are in private beta: an organization that is not
+    admitted gets 403 with the problem code `private_beta_required`. GitHub requires current repository
+    write access. On GitLab, the connected root group's Owner must have project read access and name the
+    default branch as `ref`. The organization's on-demand limit caps `budget_credits`. A limit of 0
+    turns on-demand reviews off. Sending the same `request_id` again returns the first resolution.
+    Results remain in Proofline and are never posted to the source host.
 
     Args:
         org_id (UUID):
         repo_id (UUID):
-        body (ScanRequestBody): One request to scan a ref or an exact commit of the repository.
+        body (ScanRequestBody): One request for a whole-repository review of a ref or an exact
+            commit.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -114,18 +117,21 @@ def sync(
     client: AuthenticatedClient,
     body: ScanRequestBody,
 ) -> Problem | RunNowRefused | ScanResponse | None:
-    """Scan a repository revision
+    """Request a whole-repository review of a revision
 
-     Scans the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
-    records that resolution. Requires live GitHub write access, and `budget_credits` at most the
-    organization's on-demand scan limit; a limit of 0 turns on-demand scans off. Sending the same
-    `request_id` again returns the first resolution. Results remain in Proofline and are never posted to
-    GitHub.
+     Reviews the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
+    records that resolution. Whole-repository reviews are in private beta: an organization that is not
+    admitted gets 403 with the problem code `private_beta_required`. GitHub requires current repository
+    write access. On GitLab, the connected root group's Owner must have project read access and name the
+    default branch as `ref`. The organization's on-demand limit caps `budget_credits`. A limit of 0
+    turns on-demand reviews off. Sending the same `request_id` again returns the first resolution.
+    Results remain in Proofline and are never posted to the source host.
 
     Args:
         org_id (UUID):
         repo_id (UUID):
-        body (ScanRequestBody): One request to scan a ref or an exact commit of the repository.
+        body (ScanRequestBody): One request for a whole-repository review of a ref or an exact
+            commit.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -150,18 +156,21 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     body: ScanRequestBody,
 ) -> Response[Problem | RunNowRefused | ScanResponse]:
-    """Scan a repository revision
+    """Request a whole-repository review of a revision
 
-     Scans the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
-    records that resolution. Requires live GitHub write access, and `budget_credits` at most the
-    organization's on-demand scan limit; a limit of 0 turns on-demand scans off. Sending the same
-    `request_id` again returns the first resolution. Results remain in Proofline and are never posted to
-    GitHub.
+     Reviews the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
+    records that resolution. Whole-repository reviews are in private beta: an organization that is not
+    admitted gets 403 with the problem code `private_beta_required`. GitHub requires current repository
+    write access. On GitLab, the connected root group's Owner must have project read access and name the
+    default branch as `ref`. The organization's on-demand limit caps `budget_credits`. A limit of 0
+    turns on-demand reviews off. Sending the same `request_id` again returns the first resolution.
+    Results remain in Proofline and are never posted to the source host.
 
     Args:
         org_id (UUID):
         repo_id (UUID):
-        body (ScanRequestBody): One request to scan a ref or an exact commit of the repository.
+        body (ScanRequestBody): One request for a whole-repository review of a ref or an exact
+            commit.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -189,18 +198,21 @@ async def asyncio(
     client: AuthenticatedClient,
     body: ScanRequestBody,
 ) -> Problem | RunNowRefused | ScanResponse | None:
-    """Scan a repository revision
+    """Request a whole-repository review of a revision
 
-     Scans the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
-    records that resolution. Requires live GitHub write access, and `budget_credits` at most the
-    organization's on-demand scan limit; a limit of 0 turns on-demand scans off. Sending the same
-    `request_id` again returns the first resolution. Results remain in Proofline and are never posted to
-    GitHub.
+     Reviews the whole repository at one commit, resolved once from `ref` or named by `commit_sha`, and
+    records that resolution. Whole-repository reviews are in private beta: an organization that is not
+    admitted gets 403 with the problem code `private_beta_required`. GitHub requires current repository
+    write access. On GitLab, the connected root group's Owner must have project read access and name the
+    default branch as `ref`. The organization's on-demand limit caps `budget_credits`. A limit of 0
+    turns on-demand reviews off. Sending the same `request_id` again returns the first resolution.
+    Results remain in Proofline and are never posted to the source host.
 
     Args:
         org_id (UUID):
         repo_id (UUID):
-        body (ScanRequestBody): One request to scan a ref or an exact commit of the repository.
+        body (ScanRequestBody): One request for a whole-repository review of a ref or an exact
+            commit.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

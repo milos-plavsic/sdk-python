@@ -60,8 +60,13 @@ def sync_detailed(
     """Rerun a review
 
      Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged.
-    A local patch review is not rerun. Requires live GitHub write access; a repeated request can create
-    another run, so clients make one attempt.
+    Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are
+    not rerun and return 400. GitHub requires current write access to the repository. GitLab requires
+    the Developer role or higher on the primary project and access to every companion project, for the
+    browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge
+    request must be open at the reviewed revision. A service account needs a WRITE grant on the primary
+    project and a grant on every companion project. A rerun by an organization token or a service
+    account stays withheld. Send the request once. A repeated request can create another run.
 
     Args:
         org_id (UUID):
@@ -96,8 +101,13 @@ def sync(
     """Rerun a review
 
      Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged.
-    A local patch review is not rerun. Requires live GitHub write access; a repeated request can create
-    another run, so clients make one attempt.
+    Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are
+    not rerun and return 400. GitHub requires current write access to the repository. GitLab requires
+    the Developer role or higher on the primary project and access to every companion project, for the
+    browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge
+    request must be open at the reviewed revision. A service account needs a WRITE grant on the primary
+    project and a grant on every companion project. A rerun by an organization token or a service
+    account stays withheld. Send the request once. A repeated request can create another run.
 
     Args:
         org_id (UUID):
@@ -127,8 +137,13 @@ async def asyncio_detailed(
     """Rerun a review
 
      Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged.
-    A local patch review is not rerun. Requires live GitHub write access; a repeated request can create
-    another run, so clients make one attempt.
+    Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are
+    not rerun and return 400. GitHub requires current write access to the repository. GitLab requires
+    the Developer role or higher on the primary project and access to every companion project, for the
+    browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge
+    request must be open at the reviewed revision. A service account needs a WRITE grant on the primary
+    project and a grant on every companion project. A rerun by an organization token or a service
+    account stays withheld. Send the request once. A repeated request can create another run.
 
     Args:
         org_id (UUID):
@@ -161,8 +176,13 @@ async def asyncio(
     """Rerun a review
 
      Creates a new run of the review's original immutable code subject and leaves earlier runs unchanged.
-    A local patch review is not rerun. Requires live GitHub write access; a repeated request can create
-    another run, so clients make one attempt.
+    Local patch, commit, named-file, merge-group and deployment reviews and whole-repository reviews are
+    not rerun and return 400. GitHub requires current write access to the repository. GitLab requires
+    the Developer role or higher on the primary project and access to every companion project, for the
+    browser session's GitLab grant or for the GitLab account a token's holder signs in with; the merge
+    request must be open at the reviewed revision. A service account needs a WRITE grant on the primary
+    project and a grant on every companion project. A rerun by an organization token or a service
+    account stays withheld. Send the request once. A repeated request can create another run.
 
     Args:
         org_id (UUID):

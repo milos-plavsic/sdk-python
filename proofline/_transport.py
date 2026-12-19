@@ -6,19 +6,27 @@ import ipaddress
 import math
 import os
 import re
-from asyncio import sleep as async_sleep
 from collections.abc import AsyncIterator, Callable, Generator, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from time import monotonic, sleep
-from typing import Any, TypeAlias, cast
+from typing import Any, Generic, Literal, TypeAlias, TypeVar, cast
 from urllib.parse import urlsplit
 
 import anyio
 import httpx2
-from pydantic import SecretStr
+from anyio import sleep as async_sleep
+from pydantic import (
+    BaseModel,
+    SecretStr,
+    SerializerFunctionWrapHandler,
+    ValidationError,
+    model_serializer,
+    model_validator,
+)
 
 from ._generated.models import (
     RefusedEnvironment,
@@ -38,7 +46,7 @@ from ._generated.types import Unset
 from ._sync_http import IO_DEADLINE
 from ._sync_http import Transport as SyncHTTPTransport
 
-VERSION = "7.1.0"
+VERSION = "12.30.0"
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 WEEKDAY = r"(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)"
 FULL_WEEKDAY = r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)"
@@ -64,7 +72,112 @@ RunNowRefusal: TypeAlias = (
     | RunNowRefusalViewType8
     | RunNowRefusalViewType9
 )
+
+
+class FileOwner(BaseModel):
+    path: str
+    commit_sha: str
+    line: int
+
+
+class LockOwner(BaseModel):
+    layer: str
+    resource_id: str
+
+
+class ConfigurationViolation(BaseModel):
+    key: str
+    reason: str
+    line: int | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _optional_line(cls, value: object) -> object:
+        if not isinstance(value, dict):
+            return value
+        line = value.get("line")
+        if line is None or (type(line) is int and line >= 0):
+            return value
+        return {key: member for key, member in value.items() if key != "line"}
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        result = cast(dict[str, Any], handler(self))
+        if "line" not in self.model_fields_set:
+            result.pop("line", None)
+        return result
+
+
+class KeyOwnedByFileProblem(BaseModel):
+    type: Literal["urn:proofline:api:v2:key_owned_by_file"]
+    key: str
+    owner: FileOwner
+
+
+class KeyLockedProblem(BaseModel):
+    type: Literal["urn:proofline:api:v2:key_locked"]
+    key: str
+    owner: LockOwner
+
+
+class InvalidConfigurationProblem(BaseModel):
+    type: Literal["urn:proofline:api:v2:invalid_configuration"]
+    errors: list[ConfigurationViolation]
+    notices: list[ConfigurationViolation] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _optional_notices(cls, value: object) -> object:
+        if not isinstance(value, dict) or "notices" not in value:
+            return value
+        body = dict(value)
+        notices = body.pop("notices")
+        if isinstance(notices, list):
+            body["notices"] = [
+                notice
+                for notice in notices
+                if isinstance(notice, dict)
+                and isinstance(notice.get("key"), str)
+                and isinstance(notice.get("reason"), str)
+            ]
+        return body
+
+    @model_serializer(mode="wrap")
+    def _serialize(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        result = cast(dict[str, Any], handler(self))
+        if "notices" not in self.model_fields_set:
+            result.pop("notices", None)
+        return result
+
+
+class ApprovalRequiredProblem(BaseModel):
+    type: Literal["urn:proofline:api:v2:approval_required"]
+    approval_id: str
+    approval_url: str
+    approval_categories: list[str]
+
+
+ConfigurationProblem: TypeAlias = (
+    KeyOwnedByFileProblem | KeyLockedProblem | InvalidConfigurationProblem | ApprovalRequiredProblem
+)
+CONFIGURATION_PROBLEMS: dict[str, type[ConfigurationProblem]] = {
+    "urn:proofline:api:v2:key_owned_by_file": KeyOwnedByFileProblem,
+    "urn:proofline:api:v2:key_locked": KeyLockedProblem,
+    "urn:proofline:api:v2:invalid_configuration": InvalidConfigurationProblem,
+    "urn:proofline:api:v2:approval_required": ApprovalRequiredProblem,
+}
+
 DEADLINE: ContextVar[float | None] = ContextVar("proofline_request_deadline", default=None)
+RETRY_READS: ContextVar[bool] = ContextVar("proofline_retry_reads", default=True)
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class RevisionResponse(Generic[T]):
+    """A decoded response body and its quoted ETag, if present."""
+
+    body: T
+    etag: str | None
 
 
 class BearerAuth(httpx2.Auth):
@@ -85,6 +198,9 @@ class ProoflineError(Exception):
     title names the server's problem class. A refused review request also
     carries the typed refusal, whose reason names the setting to change, and
     the repository_name it refers to.
+    A refused API v2 configuration request can carry a configuration_problem.
+    code is the problem's stable code when the server sends one, such as
+    private_beta_required for a feature the organization is not admitted to.
     """
 
     def __init__(
@@ -96,6 +212,8 @@ class ProoflineError(Exception):
         title: str | None = None,
         refusal: RunNowRefusal | None = None,
         repository_name: str | None = None,
+        configuration_problem: ConfigurationProblem | None = None,
+        code: str | None = None,
     ) -> None:
         self.status = status
         self.type = type
@@ -103,6 +221,8 @@ class ProoflineError(Exception):
         self.title = title
         self.refusal = refusal
         self.repository_name = repository_name
+        self.configuration_problem = configuration_problem
+        self.code = code
         super().__init__(f"Proofline request failed (HTTP {status}).")
 
     def __repr__(self) -> str:
@@ -175,6 +295,23 @@ def operation_errors() -> Iterator[None]:
 
 def timeout_error() -> ProoflineError:
     return ProoflineError(0, "urn:proofline:sdk:timeout", "The request deadline expired.")
+
+
+class RetryDeadlineExceeded(ProoflineError):
+    """The review wait expires before another read can start."""
+
+
+@contextmanager
+def review_wait_budget(timeout: float) -> Iterator[None]:
+    deadline = DEADLINE.set(monotonic() + timeout) if timeout else None
+    retries = RETRY_READS.set(False) if timeout == 0 else None
+    try:
+        yield
+    finally:
+        if deadline is not None:
+            DEADLINE.reset(deadline)
+        if retries is not None:
+            RETRY_READS.reset(retries)
 
 
 def remaining() -> float | None:
@@ -290,6 +427,7 @@ def problem(response: httpx2.Response, token: SecretStr) -> ProoflineError:
     body = cast(dict[str, Any], redacted(body, token.get_secret_value()))
     kind = body["type"] if isinstance(body.get("type"), str) else "about:blank"
     title = body["title"] if isinstance(body.get("title"), str) else None
+    code = body["code"] if isinstance(body.get("code"), str) else None
     if isinstance(body.get("detail"), str):
         detail = body["detail"]
     elif title is not None:
@@ -297,10 +435,30 @@ def problem(response: httpx2.Response, token: SecretStr) -> ProoflineError:
         detail = f"Proofline returned the problem {title!r} without a detail."
     else:
         detail = "Proofline returned an HTTP error without a problem document."
+    schema = CONFIGURATION_PROBLEMS.get(kind)
+    if schema is not None:
+        try:
+            configuration = schema.model_validate(body, strict=True)
+        except ValidationError:
+            return ProoflineError(
+                response.status_code,
+                "urn:proofline:sdk:invalid-response",
+                detail,
+                title=title,
+                code=code,
+            )
+        return ProoflineError(
+            response.status_code,
+            kind,
+            detail,
+            title=title,
+            code=code,
+            configuration_problem=configuration,
+        )
     # The contract types a refusal only as a review request's 400. The 402 a
     # credit refusal answers is undocumented, so it stays a plain problem.
     if response.status_code != 400 or "refusal" not in body:
-        return ProoflineError(response.status_code, kind, detail, title=title)
+        return ProoflineError(response.status_code, kind, detail, title=title, code=code)
     try:
         view = body["refusal"]
         shape = isinstance(view, dict) and REFUSAL_SHAPES.get(str(view.get("reason")))
@@ -318,21 +476,29 @@ def problem(response: httpx2.Response, token: SecretStr) -> ProoflineError:
             raise TypeError("environment")
     except (KeyError, TypeError, ValueError, AttributeError):
         return ProoflineError(
-            response.status_code, "urn:proofline:sdk:invalid-response", detail, title=title
+            response.status_code,
+            "urn:proofline:sdk:invalid-response",
+            detail,
+            title=title,
+            code=code,
         )
     return ProoflineError(
         response.status_code,
         kind,
         detail,
         title=title,
+        code=code,
         refusal=refused.refusal,
         repository_name=refused.repository_name,
     )
 
 
-def delay_within_deadline(delay: float) -> float:
+def require_retry_budget(delay: float) -> None:
     budget = remaining()
-    return delay if budget is None else min(delay, budget)
+    if budget is not None and delay >= budget:
+        raise RetryDeadlineExceeded(
+            0, "urn:proofline:sdk:timeout", "The review wait expires before the next retry."
+        )
 
 
 def redirect_error(status: int) -> ProoflineError:
@@ -471,12 +637,14 @@ class RetryTransport(httpx2.BaseTransport):
             delay = retry_delay(response.headers.get("Retry-After"), attempt)
             if (
                 request.method != "GET"
+                or not RETRY_READS.get()
                 or response.status_code not in (429, 503)
                 or attempt == 3
                 or delay is None
             ):
                 raise error from None
-            sleep(delay_within_deadline(delay))
+            require_retry_budget(delay)
+            sleep(delay)
         raise timeout_error()
 
     def close(self) -> None:
@@ -522,12 +690,14 @@ class AsyncRetryTransport(httpx2.AsyncBaseTransport):
             delay = retry_delay(response.headers.get("Retry-After"), attempt)
             if (
                 request.method != "GET"
+                or not RETRY_READS.get()
                 or response.status_code not in (429, 503)
                 or attempt == 3
                 or delay is None
             ):
                 raise error from None
-            await async_sleep(delay_within_deadline(delay))
+            require_retry_budget(delay)
+            await async_sleep(delay)
         raise timeout_error()
 
     async def aclose(self) -> None:

@@ -19,13 +19,17 @@ def _get_kwargs(
     author: None | str | Unset = UNSET,
     cursor: None | str | Unset = UNSET,
     environment: None | Unset | UUID = UNSET,
+    exclude_status: None | str | Unset = UNSET,
     findings: None | str | Unset = UNSET,
+    include_filters: bool | None | Unset = UNSET,
     kind: None | str | Unset = UNSET,
     limit: int | None | Unset = UNSET,
+    merge_request_title: None | str | Unset = UNSET,
     query: None | str | Unset = UNSET,
     repository: None | Unset | UUID = UNSET,
     search: None | str | Unset = UNSET,
     status: None | str | Unset = UNSET,
+    weekly_runs: bool | None | Unset = UNSET,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
@@ -67,12 +71,26 @@ def _get_kwargs(
         json_environment = environment
     params["environment"] = json_environment
 
+    json_exclude_status: None | str | Unset
+    if isinstance(exclude_status, Unset):
+        json_exclude_status = UNSET
+    else:
+        json_exclude_status = exclude_status
+    params["exclude_status"] = json_exclude_status
+
     json_findings: None | str | Unset
     if isinstance(findings, Unset):
         json_findings = UNSET
     else:
         json_findings = findings
     params["findings"] = json_findings
+
+    json_include_filters: bool | None | Unset
+    if isinstance(include_filters, Unset):
+        json_include_filters = UNSET
+    else:
+        json_include_filters = include_filters
+    params["include_filters"] = json_include_filters
 
     json_kind: None | str | Unset
     if isinstance(kind, Unset):
@@ -87,6 +105,13 @@ def _get_kwargs(
     else:
         json_limit = limit
     params["limit"] = json_limit
+
+    json_merge_request_title: None | str | Unset
+    if isinstance(merge_request_title, Unset):
+        json_merge_request_title = UNSET
+    else:
+        json_merge_request_title = merge_request_title
+    params["merge_request_title"] = json_merge_request_title
 
     json_query: None | str | Unset
     if isinstance(query, Unset):
@@ -117,6 +142,13 @@ def _get_kwargs(
     else:
         json_status = status
     params["status"] = json_status
+
+    json_weekly_runs: bool | None | Unset
+    if isinstance(weekly_runs, Unset):
+        json_weekly_runs = UNSET
+    else:
+        json_weekly_runs = weekly_runs
+    params["weekly_runs"] = json_weekly_runs
 
     params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
@@ -164,45 +196,74 @@ def sync_detailed(
     author: None | str | Unset = UNSET,
     cursor: None | str | Unset = UNSET,
     environment: None | Unset | UUID = UNSET,
+    exclude_status: None | str | Unset = UNSET,
     findings: None | str | Unset = UNSET,
+    include_filters: bool | None | Unset = UNSET,
     kind: None | str | Unset = UNSET,
     limit: int | None | Unset = UNSET,
+    merge_request_title: None | str | Unset = UNSET,
     query: None | str | Unset = UNSET,
     repository: None | Unset | UUID = UNSET,
     search: None | str | Unset = UNSET,
     status: None | str | Unset = UNSET,
+    weekly_runs: bool | None | Unset = UNSET,
 ) -> Response[Problem | ReviewPage]:
     """List reviews
 
-     Lists the latest run of each pull request in the organization, with filters and cursor pagination. A
-    `search` equal to a full head commit SHA returns the latest run at that commit instead.
+     Lists the latest run of each pull request or merge request in the organization, with filters and
+    cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit
+    instead.
 
     Args:
         org_id (UUID):
         attention (None | str | Unset): `needed` lists terminal reviews of open pull requests with
             active
              findings, FAILED/INCOMPLETE/STOPPED execution, or an earlier reviewed commit.
-        audits (None | str | Unset): `only` lists repository audits; `none` leaves them out, so
-             `kind=REVISION_SCAN&audits=none` lists plain revision scans.
-        author (None | str | Unset): `mine` for the caller's own pull requests, or a GitHub user
-            ID. `mine`
-             needs a person's sign-in or token.
+        audits (None | str | Unset): `audits=only` lists reviews with a repository audit report
+            entry,
+             including audits in progress. `audits=none` lists reviews without one.
+             Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+             without an audit report entry.
+        author (None | str | Unset): A GitHub user ID or
+            `gitlab:<provider_host>:<provider_object_id>` from
+             the author choice. Use `mine` for the signed-in person's own reviews.
         cursor (None | str | Unset):
         environment (None | Unset | UUID):
+        exclude_status (None | str | Unset): One review status to leave out of the page before
+            pagination, such as
+             `EXCLUDED`. Accepts the same values as `status`.
         findings (None | str | Unset): `present` lists reviews with at least one finding; `none`
             lists reviews
              with no finding.
+        include_filters (bool | None | Unset): `false` leaves the filter choices unread and
+            answers `filters` with
+             empty lists, for a caller that already holds them, such as one reading
+             a further page. Defaults to `true`.
         kind (None | str | Unset): One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`,
             `COMMIT`,
-             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+             whole-repository reviews.
         limit (int | None | Unset):
+        merge_request_title (None | str | Unset): For merge request organizations. With
+            kind=PULL_REQUEST, return up to eight latest reviews
+             by merge request update time. Matches a literal title substring without
+             regard to case. Accepts limit and include_filters, no pagination.
         query (None | str | Unset): Qualifiers, quoted values, AND/OR, groups and minus
             exclusions.
+             Search for `author:@me` or `author:"gitlab:<provider_host>:<provider_object_id>"`.
+             Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+             whole-repository reviews you can access, including retained reviews.
         repository (None | Unset | UUID):
         search (None | str | Unset):
         status (None | str | Unset): One review status: `PENDING`, `RUNNING`, `COMPLETED`,
             `INCOMPLETE`,
              `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
+        weekly_runs (bool | None | Unset): Count runs and environment checks as the organization's
+            weekly digest
+             does: list every run rather than each pull request's latest, and read a
+             completed review with an incomplete non-shadow environment check as
+             incomplete. The other filters apply as usual; the list
+             reads stored reviews and builds or sends no digest.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -219,13 +280,17 @@ def sync_detailed(
         author=author,
         cursor=cursor,
         environment=environment,
+        exclude_status=exclude_status,
         findings=findings,
+        include_filters=include_filters,
         kind=kind,
         limit=limit,
+        merge_request_title=merge_request_title,
         query=query,
         repository=repository,
         search=search,
         status=status,
+        weekly_runs=weekly_runs,
     )
 
     response = client.get_httpx_client().request(
@@ -244,45 +309,74 @@ def sync(
     author: None | str | Unset = UNSET,
     cursor: None | str | Unset = UNSET,
     environment: None | Unset | UUID = UNSET,
+    exclude_status: None | str | Unset = UNSET,
     findings: None | str | Unset = UNSET,
+    include_filters: bool | None | Unset = UNSET,
     kind: None | str | Unset = UNSET,
     limit: int | None | Unset = UNSET,
+    merge_request_title: None | str | Unset = UNSET,
     query: None | str | Unset = UNSET,
     repository: None | Unset | UUID = UNSET,
     search: None | str | Unset = UNSET,
     status: None | str | Unset = UNSET,
+    weekly_runs: bool | None | Unset = UNSET,
 ) -> Problem | ReviewPage | None:
     """List reviews
 
-     Lists the latest run of each pull request in the organization, with filters and cursor pagination. A
-    `search` equal to a full head commit SHA returns the latest run at that commit instead.
+     Lists the latest run of each pull request or merge request in the organization, with filters and
+    cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit
+    instead.
 
     Args:
         org_id (UUID):
         attention (None | str | Unset): `needed` lists terminal reviews of open pull requests with
             active
              findings, FAILED/INCOMPLETE/STOPPED execution, or an earlier reviewed commit.
-        audits (None | str | Unset): `only` lists repository audits; `none` leaves them out, so
-             `kind=REVISION_SCAN&audits=none` lists plain revision scans.
-        author (None | str | Unset): `mine` for the caller's own pull requests, or a GitHub user
-            ID. `mine`
-             needs a person's sign-in or token.
+        audits (None | str | Unset): `audits=only` lists reviews with a repository audit report
+            entry,
+             including audits in progress. `audits=none` lists reviews without one.
+             Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+             without an audit report entry.
+        author (None | str | Unset): A GitHub user ID or
+            `gitlab:<provider_host>:<provider_object_id>` from
+             the author choice. Use `mine` for the signed-in person's own reviews.
         cursor (None | str | Unset):
         environment (None | Unset | UUID):
+        exclude_status (None | str | Unset): One review status to leave out of the page before
+            pagination, such as
+             `EXCLUDED`. Accepts the same values as `status`.
         findings (None | str | Unset): `present` lists reviews with at least one finding; `none`
             lists reviews
              with no finding.
+        include_filters (bool | None | Unset): `false` leaves the filter choices unread and
+            answers `filters` with
+             empty lists, for a caller that already holds them, such as one reading
+             a further page. Defaults to `true`.
         kind (None | str | Unset): One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`,
             `COMMIT`,
-             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+             whole-repository reviews.
         limit (int | None | Unset):
+        merge_request_title (None | str | Unset): For merge request organizations. With
+            kind=PULL_REQUEST, return up to eight latest reviews
+             by merge request update time. Matches a literal title substring without
+             regard to case. Accepts limit and include_filters, no pagination.
         query (None | str | Unset): Qualifiers, quoted values, AND/OR, groups and minus
             exclusions.
+             Search for `author:@me` or `author:"gitlab:<provider_host>:<provider_object_id>"`.
+             Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+             whole-repository reviews you can access, including retained reviews.
         repository (None | Unset | UUID):
         search (None | str | Unset):
         status (None | str | Unset): One review status: `PENDING`, `RUNNING`, `COMPLETED`,
             `INCOMPLETE`,
              `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
+        weekly_runs (bool | None | Unset): Count runs and environment checks as the organization's
+            weekly digest
+             does: list every run rather than each pull request's latest, and read a
+             completed review with an incomplete non-shadow environment check as
+             incomplete. The other filters apply as usual; the list
+             reads stored reviews and builds or sends no digest.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -300,13 +394,17 @@ def sync(
         author=author,
         cursor=cursor,
         environment=environment,
+        exclude_status=exclude_status,
         findings=findings,
+        include_filters=include_filters,
         kind=kind,
         limit=limit,
+        merge_request_title=merge_request_title,
         query=query,
         repository=repository,
         search=search,
         status=status,
+        weekly_runs=weekly_runs,
     ).parsed
 
 
@@ -319,45 +417,74 @@ async def asyncio_detailed(
     author: None | str | Unset = UNSET,
     cursor: None | str | Unset = UNSET,
     environment: None | Unset | UUID = UNSET,
+    exclude_status: None | str | Unset = UNSET,
     findings: None | str | Unset = UNSET,
+    include_filters: bool | None | Unset = UNSET,
     kind: None | str | Unset = UNSET,
     limit: int | None | Unset = UNSET,
+    merge_request_title: None | str | Unset = UNSET,
     query: None | str | Unset = UNSET,
     repository: None | Unset | UUID = UNSET,
     search: None | str | Unset = UNSET,
     status: None | str | Unset = UNSET,
+    weekly_runs: bool | None | Unset = UNSET,
 ) -> Response[Problem | ReviewPage]:
     """List reviews
 
-     Lists the latest run of each pull request in the organization, with filters and cursor pagination. A
-    `search` equal to a full head commit SHA returns the latest run at that commit instead.
+     Lists the latest run of each pull request or merge request in the organization, with filters and
+    cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit
+    instead.
 
     Args:
         org_id (UUID):
         attention (None | str | Unset): `needed` lists terminal reviews of open pull requests with
             active
              findings, FAILED/INCOMPLETE/STOPPED execution, or an earlier reviewed commit.
-        audits (None | str | Unset): `only` lists repository audits; `none` leaves them out, so
-             `kind=REVISION_SCAN&audits=none` lists plain revision scans.
-        author (None | str | Unset): `mine` for the caller's own pull requests, or a GitHub user
-            ID. `mine`
-             needs a person's sign-in or token.
+        audits (None | str | Unset): `audits=only` lists reviews with a repository audit report
+            entry,
+             including audits in progress. `audits=none` lists reviews without one.
+             Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+             without an audit report entry.
+        author (None | str | Unset): A GitHub user ID or
+            `gitlab:<provider_host>:<provider_object_id>` from
+             the author choice. Use `mine` for the signed-in person's own reviews.
         cursor (None | str | Unset):
         environment (None | Unset | UUID):
+        exclude_status (None | str | Unset): One review status to leave out of the page before
+            pagination, such as
+             `EXCLUDED`. Accepts the same values as `status`.
         findings (None | str | Unset): `present` lists reviews with at least one finding; `none`
             lists reviews
              with no finding.
+        include_filters (bool | None | Unset): `false` leaves the filter choices unread and
+            answers `filters` with
+             empty lists, for a caller that already holds them, such as one reading
+             a further page. Defaults to `true`.
         kind (None | str | Unset): One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`,
             `COMMIT`,
-             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+             whole-repository reviews.
         limit (int | None | Unset):
+        merge_request_title (None | str | Unset): For merge request organizations. With
+            kind=PULL_REQUEST, return up to eight latest reviews
+             by merge request update time. Matches a literal title substring without
+             regard to case. Accepts limit and include_filters, no pagination.
         query (None | str | Unset): Qualifiers, quoted values, AND/OR, groups and minus
             exclusions.
+             Search for `author:@me` or `author:"gitlab:<provider_host>:<provider_object_id>"`.
+             Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+             whole-repository reviews you can access, including retained reviews.
         repository (None | Unset | UUID):
         search (None | str | Unset):
         status (None | str | Unset): One review status: `PENDING`, `RUNNING`, `COMPLETED`,
             `INCOMPLETE`,
              `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
+        weekly_runs (bool | None | Unset): Count runs and environment checks as the organization's
+            weekly digest
+             does: list every run rather than each pull request's latest, and read a
+             completed review with an incomplete non-shadow environment check as
+             incomplete. The other filters apply as usual; the list
+             reads stored reviews and builds or sends no digest.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -374,13 +501,17 @@ async def asyncio_detailed(
         author=author,
         cursor=cursor,
         environment=environment,
+        exclude_status=exclude_status,
         findings=findings,
+        include_filters=include_filters,
         kind=kind,
         limit=limit,
+        merge_request_title=merge_request_title,
         query=query,
         repository=repository,
         search=search,
         status=status,
+        weekly_runs=weekly_runs,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -397,45 +528,74 @@ async def asyncio(
     author: None | str | Unset = UNSET,
     cursor: None | str | Unset = UNSET,
     environment: None | Unset | UUID = UNSET,
+    exclude_status: None | str | Unset = UNSET,
     findings: None | str | Unset = UNSET,
+    include_filters: bool | None | Unset = UNSET,
     kind: None | str | Unset = UNSET,
     limit: int | None | Unset = UNSET,
+    merge_request_title: None | str | Unset = UNSET,
     query: None | str | Unset = UNSET,
     repository: None | Unset | UUID = UNSET,
     search: None | str | Unset = UNSET,
     status: None | str | Unset = UNSET,
+    weekly_runs: bool | None | Unset = UNSET,
 ) -> Problem | ReviewPage | None:
     """List reviews
 
-     Lists the latest run of each pull request in the organization, with filters and cursor pagination. A
-    `search` equal to a full head commit SHA returns the latest run at that commit instead.
+     Lists the latest run of each pull request or merge request in the organization, with filters and
+    cursor pagination. A `search` equal to a full head commit SHA returns the latest run at that commit
+    instead.
 
     Args:
         org_id (UUID):
         attention (None | str | Unset): `needed` lists terminal reviews of open pull requests with
             active
              findings, FAILED/INCOMPLETE/STOPPED execution, or an earlier reviewed commit.
-        audits (None | str | Unset): `only` lists repository audits; `none` leaves them out, so
-             `kind=REVISION_SCAN&audits=none` lists plain revision scans.
-        author (None | str | Unset): `mine` for the caller's own pull requests, or a GitHub user
-            ID. `mine`
-             needs a person's sign-in or token.
+        audits (None | str | Unset): `audits=only` lists reviews with a repository audit report
+            entry,
+             including audits in progress. `audits=none` lists reviews without one.
+             Use `kind=REVISION_SCAN&audits=none` for whole-repository reviews
+             without an audit report entry.
+        author (None | str | Unset): A GitHub user ID or
+            `gitlab:<provider_host>:<provider_object_id>` from
+             the author choice. Use `mine` for the signed-in person's own reviews.
         cursor (None | str | Unset):
         environment (None | Unset | UUID):
+        exclude_status (None | str | Unset): One review status to leave out of the page before
+            pagination, such as
+             `EXCLUDED`. Accepts the same values as `status`.
         findings (None | str | Unset): `present` lists reviews with at least one finding; `none`
             lists reviews
              with no finding.
+        include_filters (bool | None | Unset): `false` leaves the filter choices unread and
+            answers `filters` with
+             empty lists, for a caller that already holds them, such as one reading
+             a further page. Defaults to `true`.
         kind (None | str | Unset): One review kind: `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`,
             `COMMIT`,
-             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`.
+             `FILES`, `MERGE_GROUP` or `REVISION_SCAN`. `REVISION_SCAN` selects
+             whole-repository reviews.
         limit (int | None | Unset):
+        merge_request_title (None | str | Unset): For merge request organizations. With
+            kind=PULL_REQUEST, return up to eight latest reviews
+             by merge request update time. Matches a literal title substring without
+             regard to case. Accepts limit and include_filters, no pagination.
         query (None | str | Unset): Qualifiers, quoted values, AND/OR, groups and minus
             exclusions.
+             Search for `author:@me` or `author:"gitlab:<provider_host>:<provider_object_id>"`.
+             Use `type:scan` in the query or set `kind=REVISION_SCAN` to list
+             whole-repository reviews you can access, including retained reviews.
         repository (None | Unset | UUID):
         search (None | str | Unset):
         status (None | str | Unset): One review status: `PENDING`, `RUNNING`, `COMPLETED`,
             `INCOMPLETE`,
              `FAILED`, `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
+        weekly_runs (bool | None | Unset): Count runs and environment checks as the organization's
+            weekly digest
+             does: list every run rather than each pull request's latest, and read a
+             completed review with an incomplete non-shadow environment check as
+             incomplete. The other filters apply as usual; the list
+             reads stored reviews and builds or sends no digest.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -454,12 +614,16 @@ async def asyncio(
             author=author,
             cursor=cursor,
             environment=environment,
+            exclude_status=exclude_status,
             findings=findings,
+            include_filters=include_filters,
             kind=kind,
             limit=limit,
+            merge_request_title=merge_request_title,
             query=query,
             repository=repository,
             search=search,
             status=status,
+            weekly_runs=weekly_runs,
         )
     ).parsed

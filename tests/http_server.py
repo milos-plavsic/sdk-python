@@ -51,6 +51,9 @@ class Server(AbstractContextManager["Server"]):
             def do_POST(self) -> None:
                 self.dispatch()
 
+            def do_PUT(self) -> None:
+                self.dispatch()
+
             def dispatch(self) -> None:
                 request = Request(
                     self.command,
@@ -94,7 +97,7 @@ class Server(AbstractContextManager["Server"]):
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
         self._thread = threading.Thread(
-            target=self._server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+            target=self._server.serve_forever, kwargs={"poll_interval": 0.002}, daemon=True
         )
         self.url = f"http://127.0.0.1:{self._server.server_port}"
 

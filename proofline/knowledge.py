@@ -1,12 +1,126 @@
 """Published knowledge operations through the scoped MCP server."""
 
-from ._mcp import AsyncMcpTools, KnowledgeResult, McpTools, _repository
+import warnings
+from uuid import UUID
+
+from pydantic import BaseModel, Field, ValidationError
+
+from ._mcp import AsyncMcpTools, KnowledgeResult, McpTools, _refused, _repository
+
+
+class WalkthroughReference(BaseModel):
+    untrusted_text: str
+    url: str
+
+
+class WalkthroughText(BaseModel):
+    untrusted_text: str
+    references: list[WalkthroughReference] = Field(default_factory=list)
+
+
+class WalkthroughCitation(BaseModel):
+    repository_id: str
+    commit_sha: str
+    side: str
+    path: WalkthroughText
+    start_line: int
+    end_line: int
+
+
+class WalkthroughSentence(BaseModel):
+    text: WalkthroughText
+    citation: WalkthroughCitation
+
+
+class WalkthroughPart(BaseModel):
+    number: int
+    title: WalkthroughText | None = None
+    description: WalkthroughText | None = None
+    explanation: list[WalkthroughSentence]
+
+
+class WalkthroughFinding(BaseModel):
+    id: str
+    claim: WalkthroughText
+
+
+class WalkthroughScorecard(BaseModel):
+    text: WalkthroughText
+    findings: list[WalkthroughFinding]
+
+
+class Walkthrough(BaseModel):
+    purpose: WalkthroughText | None = None
+    purpose_quote: WalkthroughText | None = None
+    parts: list[WalkthroughPart]
+    truncated: bool
+    scorecard_explanation: WalkthroughScorecard | None = None
+
+
+class WalkthroughResult(BaseModel):
+    """A stored walkthrough or an authorized review with none available."""
+
+    review_id: str
+    repository_id: str
+    provider: str
+    provider_host: str | None = None
+    """The host the repository is recorded on, such as ``github.com``, a GitHub
+    Enterprise Server host or a GitLab host. ``None`` when the server omits it."""
+    repository_name: WalkthroughText | None = None
+    change_title: WalkthroughText | None = None
+    head_commit_sha: str | None = None
+    walkthrough_url: str | None = None
+    walkthrough: Walkthrough | None
+
+    @property
+    def message(self) -> str | None:
+        if self.walkthrough is None:
+            # The console names the change automation beta in the provider's terms.
+            beta = "Merge request automation" if self.provider == "gitlab" else "PR automation"
+            return (
+                "This review has no stored walkthrough. Writing a walkthrough is in "
+                f"private beta ({beta}). In an admitted organization, open the "
+                "latest review’s Walkthrough tab in the console and choose Write a "
+                "walkthrough. To request access, an administrator of the organization "
+                "opens Settings → Workspace → General & Notifications → Private beta "
+                "in the Proofline console, selects Show features in private beta and "
+                f"chooses Request access for {beta}."
+            )
+        return None
+
+
+def _walkthrough(result: KnowledgeResult) -> WalkthroughResult:
+    payload = result.get("structuredContent", {})
+    if result.get("isError") or payload.get("ok") is False:
+        error = payload.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            code = error.get("code")
+            raise _refused(error["message"], code=code if isinstance(code, str) else None)
+        raise _refused()
+    if payload.get("ok") is not True:
+        raise _refused()
+    try:
+        return WalkthroughResult.model_validate(payload.get("data"), strict=True)
+    except ValidationError:
+        raise _refused() from None
+
+
+def _parked(method: str) -> str:
+    return (
+        f"{method} is deprecated: the hosted Proofline server refuses it. "
+        "Use ask_codebase or get_architecture_document instead."
+    )
 
 
 class KnowledgeClient(McpTools):
     def list_wiki_pages(
         self, repository: str, *, commit: str | None = None, organization_id: str | None = None
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("list_wiki_pages"), DeprecationWarning, stacklevel=2)
         return self._call(
             "list_wiki_pages", _repository(repository, commit), organization_id=organization_id
         )
@@ -19,6 +133,11 @@ class KnowledgeClient(McpTools):
         commit: str | None = None,
         organization_id: str | None = None,
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("get_wiki_page"), DeprecationWarning, stacklevel=2)
         return self._call(
             "get_wiki_page",
             {**_repository(repository, commit), "page_key": page_key},
@@ -39,6 +158,15 @@ class KnowledgeClient(McpTools):
             organization_id=organization_id,
         )
 
+    def get_walkthrough(
+        self, review_id: str | UUID, *, organization_id: str | None = None
+    ) -> WalkthroughResult:
+        """Read a stored walkthrough without requesting one. Refusals raise ProoflineError."""
+        result = self._call(
+            "get_walkthrough", {"review_id": str(review_id)}, organization_id=organization_id
+        )
+        return _walkthrough(result)
+
     def get_architecture_document(
         self, environment_id: str, *, organization_id: str | None = None
     ) -> KnowledgeResult:
@@ -49,11 +177,21 @@ class KnowledgeClient(McpTools):
         )
 
     def get_plan(self, plan_id: str, *, organization_id: str | None = None) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("get_plan"), DeprecationWarning, stacklevel=2)
         return self._call("get_plan", {"plan_id": plan_id}, organization_id=organization_id)
 
     def start_plan_implementation(
         self, plan_id: str, *, organization_id: str | None = None
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("start_plan_implementation"), DeprecationWarning, stacklevel=2)
         return self._call(
             "start_plan_implementation", {"plan_id": plan_id}, organization_id=organization_id
         )
@@ -61,6 +199,11 @@ class KnowledgeClient(McpTools):
     def get_plan_implementation(
         self, implementation_id: str, *, organization_id: str | None = None
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("get_plan_implementation"), DeprecationWarning, stacklevel=2)
         return self._call(
             "get_plan_implementation",
             {"implementation_id": implementation_id},
@@ -72,6 +215,11 @@ class AsyncKnowledgeClient(AsyncMcpTools):
     async def list_wiki_pages(
         self, repository: str, *, commit: str | None = None, organization_id: str | None = None
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("list_wiki_pages"), DeprecationWarning, stacklevel=2)
         return await self._call(
             "list_wiki_pages", _repository(repository, commit), organization_id=organization_id
         )
@@ -84,6 +232,11 @@ class AsyncKnowledgeClient(AsyncMcpTools):
         commit: str | None = None,
         organization_id: str | None = None,
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("get_wiki_page"), DeprecationWarning, stacklevel=2)
         return await self._call(
             "get_wiki_page",
             {**_repository(repository, commit), "page_key": page_key},
@@ -104,6 +257,15 @@ class AsyncKnowledgeClient(AsyncMcpTools):
             organization_id=organization_id,
         )
 
+    async def get_walkthrough(
+        self, review_id: str | UUID, *, organization_id: str | None = None
+    ) -> WalkthroughResult:
+        """Read a stored walkthrough without requesting one. Refusals raise ProoflineError."""
+        result = await self._call(
+            "get_walkthrough", {"review_id": str(review_id)}, organization_id=organization_id
+        )
+        return _walkthrough(result)
+
     async def get_architecture_document(
         self, environment_id: str, *, organization_id: str | None = None
     ) -> KnowledgeResult:
@@ -116,11 +278,21 @@ class AsyncKnowledgeClient(AsyncMcpTools):
     async def get_plan(
         self, plan_id: str, *, organization_id: str | None = None
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("get_plan"), DeprecationWarning, stacklevel=2)
         return await self._call("get_plan", {"plan_id": plan_id}, organization_id=organization_id)
 
     async def start_plan_implementation(
         self, plan_id: str, *, organization_id: str | None = None
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("start_plan_implementation"), DeprecationWarning, stacklevel=2)
         return await self._call(
             "start_plan_implementation", {"plan_id": plan_id}, organization_id=organization_id
         )
@@ -128,6 +300,11 @@ class AsyncKnowledgeClient(AsyncMcpTools):
     async def get_plan_implementation(
         self, implementation_id: str, *, organization_id: str | None = None
     ) -> KnowledgeResult:
+        """Deprecated: the hosted Proofline server refuses this call.
+
+        Use ask_codebase or get_architecture_document instead.
+        """
+        warnings.warn(_parked("get_plan_implementation"), DeprecationWarning, stacklevel=2)
         return await self._call(
             "get_plan_implementation",
             {"implementation_id": implementation_id},

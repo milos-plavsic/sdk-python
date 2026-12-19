@@ -9,8 +9,10 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.incomplete_cause_type_0 import IncompleteCauseType0
+from ..models.model_budget_bound import ModelBudgetBound
 from ..models.patch_trigger_source import PatchTriggerSource
 from ..models.questions_unavailable_reason import QuestionsUnavailableReason
+from ..models.review_posture import ReviewPosture
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
@@ -26,6 +28,7 @@ if TYPE_CHECKING:
     from ..models.open_items_view import OpenItemsView
     from ..models.provider_wait import ProviderWait
     from ..models.pull_request_merge_gate import PullRequestMergeGate
+    from ..models.recorded_comment_guidance import RecordedCommentGuidance
     from ..models.refresh_view import RefreshView
     from ..models.related_review import RelatedReview
     from ..models.review_actions import ReviewActions
@@ -35,6 +38,7 @@ if TYPE_CHECKING:
     from ..models.review_open_items import ReviewOpenItems
     from ..models.run_progress import RunProgress
     from ..models.subject_view import SubjectView
+    from ..models.submitted_review import SubmittedReview
     from ..models.walkthrough_view import WalkthroughView
 
 
@@ -46,24 +50,28 @@ class CustomerReviewDetail:
     """
     Attributes:
         actions (ReviewActions):
-        assessment_count (int): How many environment assessments this review has.
-        assessments (list[CustomerAssessment]): The environment assessments this review recorded.
+        assessment_count (int): How many environment checks this review has.
+        assessments (list[CustomerAssessment]): The environment checks this review recorded.
         created_at (datetime.datetime): When the review was created.
         environment_display_names (list[str]): Display names of this review's assessed environments, not current
             repository links.
-        finding_count (int): How many findings this review's assessments recorded, across all of them.
-        id (UUID): The review's identifier.
-        kind (str): `PULL_REQUEST`, `DEPLOYMENT`, `PATCH`, a review of local changes
+        finding_count (int): How many findings this review's assessments recorded, across all of
+             them, with the supported findings its environment checks published.
+        id (UUID): Unique identifier of this review run. Match this value between the summary and run detail,
+             including when the same commit was reviewed more than once.
+        kind (str): `PULL_REQUEST` for a GitHub pull request or GitLab merge request,
+             `DEPLOYMENT`, `PATCH`, a review of local changes
              sent as a patch, `COMMIT`, a review of pushed commits, `FILES`,
              complete selected files at one pushed commit, `MERGE_GROUP`, the
              commit GitHub's merge queue built for a group of pull requests, or
-             `REVISION_SCAN`, a scan of one captured commit.
+             `REVISION_SCAN`, a whole-repository review of one captured commit.
         public_key (str): The review's stable public address: `rev_` followed by its identifier without hyphens.
-        publication (str): Whether the review reached the pull request: `PUBLISHED`, `WITHHELD`,
-             `PUBLICATION_REQUESTED` or `PUBLICATION_REFUSED`. A review run from
-             Proofline is withheld until somebody publishes it.
-        related_reviews (list[RelatedReview]): Every other run for this pull request the caller can see, plus reviews
-             joined to this one by supersession or rerun.
+        publication (str): Publication status for the pull request or merge request. Values are `PUBLISHED`,
+             `WITHHELD`, `PUBLICATION_REQUESTED` and `PUBLICATION_REFUSED`.
+             A private first review of a closed GitLab merge request stays `WITHHELD`.
+        related_reviews (list[RelatedReview]): Other visible runs for this pull request or merge request and reviews
+            linked by supersession
+             or rerun.
         status (str): The review's lifecycle status: `PENDING`, `RUNNING`, `COMPLETED`, `INCOMPLETE`, `FAILED`,
             `SUPERSEDED`, `STOPPED` or `EXCLUDED`.
         stoppable (bool): Whether the stop action applies: the review is `PENDING` or `RUNNING`
@@ -73,24 +81,27 @@ class CustomerReviewDetail:
              repositories, workflow runs, artifacts or deployments.
         trigger_origin (str): Who asked for this review: `AUTOMATIC`, `COMMAND`, `RERUN`, `MANUAL`,
              or `UNKNOWN` for a trigger key this build does not recognise.
-        audit_mode (None | str | Unset): The repository audit's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
-             when this `REVISION_SCAN` is an audit. An audit's findings are in its
-             audit report, not in `finding_count` or the review's assessments.
+        audit_mode (None | str | Unset): The whole-repository review's mode, `CODE_ONLY` or `INFRASTRUCTURE_AWARE`,
+             when this whole-repository review writes a report. Its findings
+             are in that report, not in `finding_count` or the review's assessments.
              Null for every other review.
-        base_branch_commit_sha (None | str | Unset): The base branch tip GitHub reported when the review was triggered,
-             display metadata that differs from `base_commit_sha` when the base
-             branch moved after the branch point.
-        base_commit_sha (None | str | Unset): The base revision the review compares against; for a pull request, the
-             merge base of its head and base branch. Null until pinned, and for a
-             first deployment.
-        base_commit_url (None | str | Unset): The GitHub page for `base_commit_sha`. Null when that commit or the
-             repository is unknown.
-        base_ref (None | str | Unset): The pull request's base branch name as last recorded from GitHub, for
-             orientation only. Null when no pull request state is recorded.
+        base_branch_commit_sha (None | str | Unset): GitHub base branch tip at the trigger or the GitLab diff version's
+            target commit
+             (`start_sha`). It can differ from the merge base in `base_commit_sha`.
+        base_commit_sha (None | str | Unset): Base revision of the comparison. For a pull request or merge request this
+            is the merge base.
+             Null until pinned and for a first deployment.
+        base_commit_url (None | str | Unset): Link to `base_commit_sha` on the recorded GitHub or GitLab host. Null when
+            the commit cannot
+             be linked.
+        base_ref (None | str | Unset): Last recorded GitHub pull request base branch. Null for GitLab or without a
+            GitHub pull
+             request record.
         change_diagram (ChangeDiagramView | None | Unset): The change-level diagram: the changed call path from the
             pinned code
-             index and the relations World declares. Absent when the review
-             recorded none.
+             index. A diagram recorded by the check evaluator Proofline retired on
+             2026-11-05 can also show the environment relations it returned.
+             Absent when the review recorded none.
         change_summary (ChangeSummary | None | Unset): What the change does and which files the review read at which
             depth
              (§55). Null until the review's publication records it, and for a
@@ -101,27 +112,34 @@ class CustomerReviewDetail:
              none was published.
         code_assessment (CustomerCodeAssessment | None | Unset): The code assessment this review recorded, apart from
             its environment
-             assessments. Null when the review recorded none. It never completes an
-             environment assessment, and no environment count includes its findings.
-        compare_url (None | str | Unset): The GitHub comparison of the base and head commits. Null unless both
-             are pinned and the repository is known, and for a patch review, whose
-             head GitHub does not have.
+             checks. Null when the review recorded none. It never completes an
+             environment check, and no environment count includes its findings.
+        compare_url (None | str | Unset): The recorded source host's comparison of the base and head
+             commits. Null unless both are exact pinned commits and the repository is
+             known, and for a patch review, whose head the provider does not have.
         completed_at (datetime.datetime | None | Unset): When the review reached a terminal status. Absent while it is
             still pending or running.
         cost_funding (None | ReviewCostFunding | Unset): What paid for `cost_microcredits`, read from each debit's own
             funding
-             records. Present exactly when `cost_microcredits` is.
-        cost_microcredits (int | None | Unset): The credits this run was charged so far, in microcredits, whoever
-             paid: the plan, the free review month or the organization's credits.
+             records, and the own-key equivalent beside it. Present exactly when
+             `cost_microcredits` is.
+        cost_microcredits (int | None | Unset): The credits charged for this run so far, in microcredits. The total
+             includes charges covered by the plan, Proofline-hosted trial funding,
+             and the organization's shared credit balance.
              Null for a caller who is not a member of the organization.
-        counted_incomplete_causes (list[IncompleteCauseType0 | Literal['OUT_OF_CREDITS'] | Literal['UNKNOWN']] | Unset):
-            `incomplete_causes` as the Inbox and the reviews `cause:` search
-             count them: `OUT_OF_CREDITS` in place of the `NOT_CONFIGURED` an
-             assessment records when credits refused it. Present exactly when
+        counted_incomplete_causes (list[IncompleteCauseType0 | Literal['CHANGED_LINES_UNREAD'] |
+            Literal['GITHUB_REFUSED'] | Literal['OUT_OF_CREDITS'] | Literal['SPEND_LIMIT_REACHED'] | Literal['UNKNOWN'] |
+            str] | Unset): `incomplete_causes` as the Inbox and the reviews `cause:` search
+             count them: `OUT_OF_CREDITS` or `SPEND_LIMIT_REACHED` in place of the
+             `NOT_CONFIGURED` an assessment records when credits or a monthly spend
+             limit refused it, and `GITHUB_REFUSED` or `CHANGED_LINES_UNREAD` in
+             place of the `EVIDENCE_UNAVAILABLE` a code assessment records when
+             GitHub refused its source read or it left changed lines unread.
+             Present exactly when
              `incomplete_causes` is.
-        current_head_commit_sha (None | str | Unset): The pull request's head commit as the latest provider projection
-            reports it, which can differ from `head_commit_sha`. Set only on a single-review read, and absent for a
-            deployment review or a pull request with no projection.
+        current_head_commit_sha (None | str | Unset): Latest recorded head of the pull request or merge request. It can
+            differ from the reviewed
+             `head_commit_sha`. Null without a current change record.
         deep_review_escalation (DeepReviewEscalation | None | Unset): Automatic Deep Review outcome for this exact
             pinned comparison. Absent
              when no sensitive-path evaluation receipt was recorded.
@@ -138,12 +156,14 @@ class CustomerReviewDetail:
         head_commit_sha (None | str | Unset): The head commit this review is pinned to. For a patch review, the
              revision ID Proofline derives from its base commit and patch digest,
              which is not a commit. Absent when the review recorded none.
-        head_commit_url (None | str | Unset): The exact revision reviewed. A commit URL, never a branch URL: the
-             branch moves, the reviewed input does not. Absent for a patch review.
-        head_ref (None | str | Unset): The pull request's head branch name as last recorded from GitHub, for
-             orientation only. Null when no pull request state is recorded.
-        incomplete_causes (list[IncompleteCauseType0 | Literal['UNKNOWN']] | Unset): Why an `INCOMPLETE` review ended
-            incomplete, as its incomplete
+        head_commit_url (None | str | Unset): Link to the exact reviewed commit on the recorded host, even if the branch
+            has moved. Null
+             for a patch or when the commit cannot be linked.
+        head_ref (None | str | Unset): Last recorded GitHub pull request head branch. Null for GitLab or without a
+            GitHub pull
+             request record.
+        incomplete_causes (list[IncompleteCauseType0 | Literal['UNKNOWN'] | str] | Unset): Why an `INCOMPLETE` review
+            ended incomplete, as its incomplete
              assessments recorded it, in name order. `UNKNOWN` alone when none
              recorded a cause. Absent for every other status, and on reads other
              than the reviews list and a single review.
@@ -151,7 +171,9 @@ class CustomerReviewDetail:
             investigation this review
              published, by assessment in recorded order, including those the
              pull-request Check left off its list. Absent when there are none.
-        is_deep_review (bool | Unset): Present and true when this run is a Deep Review.
+        is_deep_review (bool | Unset): Present and true when this run is a Deep Review: it ran at the
+             `DEEP` posture, or a person's `deep` command, the review policy or a
+             change class such as a migration held it at Deep.
         linked_issues (LinkedIssueCapture | None | Unset): What this review's linked-issue receipt recorded, read from
             the
              receipt and never from current settings, so a later allowlist change
@@ -159,11 +181,11 @@ class CustomerReviewDetail:
              reads no linked issues, a run that has not prepared its context yet,
              a run that predates receipts, or a receipt that does not decode. Null
              never means that no issue was captured.
-        local_reverifications (list[LocalReverification] | Unset): For a patch review requested with
-            `verify_finding_ids`, each finding
-             it re-verifies against the patch and the outcome. The outcome is
-             local: the pull request's finding is unchanged whatever it is. Absent
-             otherwise.
+        local_reverifications (list[LocalReverification] | Unset): The findings named in `verify_finding_ids`, one per
+            series. A patch
+             review runs no assessment, so each outcome is `PENDING` and then
+             `NOT_VERIFIED`. For a kept check, `stored_check` gives its command
+             and last result. Absent without `verify_finding_ids`.
         merge_gate (None | PullRequestMergeGate | Unset): The deterministic policy for this exact repository/head, when
             opted in.
              Its captured review owner and GitHub bypass remain separate history.
@@ -173,7 +195,8 @@ class CustomerReviewDetail:
              Proofline has read the group's members.
         open_items (None | OpenItemsView | Unset): What Proofline still has open for the reviewed head, counted from the
              current finding decisions. Absent while the review is `PENDING` or
-             `RUNNING`.
+             `RUNNING`, and for a whole-repository review, whose findings are in
+             its report.
         open_items_observation (None | ReviewOpenItems | Unset): Dated PR counts with head, evaluated-scope and bounded
             thread proof.
              Absent when that observation is unavailable; scalar counts remain separate.
@@ -181,30 +204,38 @@ class CustomerReviewDetail:
              Null unless one of the review's runs waits for it, and once the run
              continues.
         publication_detail (None | str | Unset): Why a publication was refused, or how one failed. Server text.
-        pull_request_author_avatar_url (None | str | Unset): Provider-supplied avatar URL. Login-derived `.png` URLs do
-            not work for
-             GitHub App bot accounts and are not portable across GitHub hosts.
-        pull_request_author_github_user_id (int | None | Unset): The author's stable GitHub user id: identity for
-            profile lookups,
-             never display text. Absent when GitHub named no author.
-        pull_request_author_login (None | str | Unset): Provider display metadata for the pull request author, not the
-            rerun requester.
-        pull_request_author_name (None | str | Unset): The author's GitHub profile name, when known. Lead with it; the
-            login
-             is the fallback. Display metadata, never identity.
-        pull_request_author_url (None | str | Unset): The author's profile on the deployment's GitHub host. Absent when
-            no author login is known.
-        pull_request_draft (bool | None | Unset): Whether the pull request is a draft, as provider state last reported
-             it. Display state only: an open draft keeps `pull_request_state` `OPEN`.
-             Absent when `pull_request_state` is.
-        pull_request_number (int | None | Unset): The pull request number. Absent for a deployment or patch review.
-        pull_request_state (None | str | Unset): Current provider state of the pull request: `OPEN`, `CLOSED`, or
-             `MERGED`. Absent for deployment reviews or a missing projection.
-        pull_request_title (None | str | Unset): The pull request's title as provider state last reported it, so it
-             names the change rather than only numbering it. Untrusted text:
-             renderers must treat it as text, never markup.
-        pull_request_url (None | str | Unset): The pull request on GitHub. Absent for a deployment review or when the
-            repository is unknown.
+        pull_request_author_avatar_url (None | str | Unset): Avatar URL from the GitHub pull request record. Null for
+            GitLab and when GitHub supplied no
+             avatar. Use the returned URL because a login-derived URL may not work for bots or enterprise
+             hosts.
+        pull_request_author_github_user_id (int | None | Unset): Stable GitHub user ID of the author. Null for GitLab
+            and when GitHub identified no author.
+        pull_request_author_login (None | str | Unset): Recorded login of the change author. It can be missing or out of
+            date after a rename. The
+             person who requested the run can be different.
+        pull_request_author_name (None | str | Unset): Author's display name when known. Fall back to the recorded login
+            if available. Neither
+             value identifies an account.
+        pull_request_author_url (None | str | Unset): Author's profile on the recorded host. GitLab uses the author's
+            user ID on that host, even
+             after a rename. GitHub uses the login. Null when the required account or link is
+             unavailable.
+        pull_request_draft (bool | None | Unset): Whether the provider last reported a draft pull request or merge
+            request. An open draft
+             still has state `OPEN`. Null when draft status is unknown.
+        pull_request_number (int | None | Unset): GitHub pull request number or GitLab merge request IID within the
+            target project. Pair it
+             with `repository_id`. Null for unnumbered reviews, including private first reviews of closed
+             GitLab merge requests.
+        pull_request_state (None | str | Unset): Latest recorded pull request or merge request state, `OPEN`, `CLOSED`
+            or `MERGED`. Null
+             without a current change record.
+        pull_request_title (None | str | Unset): GitHub pull request title or, in GitLab title search results, the
+            matching merge request
+             title. Null when unavailable. Render as untrusted text, never markup.
+        pull_request_url (None | str | Unset): GitHub pull request link. Null for GitLab or when no GitHub link is
+            available. Use
+             `change_url` for either provider.
         questions_unavailable_reason (None | QuestionsUnavailableReason | Unset): Why Proofline answers no question
             about this run: `FORK_PULL_REQUEST`
              when the pull request is recorded as coming from a fork, whose
@@ -214,24 +245,32 @@ class CustomerReviewDetail:
         refresh (None | RefreshView | Unset): How this review decided what it reviews after a push or a full-review
              request. Absent for a review that refreshes nothing, and while a
              refresh has not decided yet.
-        repository_full_name (None | str | Unset): The repository's `owner/name`. Absent when the review names no
+        repository_full_name (None | str | Unset): GitHub `owner/name` or the GitLab project's full path including any
+            subgroups. Null without
+             a repository.
+        repository_id (None | Unset | UUID): Proofline's identifier for the repository or GitLab project. Null when the
+            review names no
+             repository.
+        repository_name (None | str | Unset): Repository or GitLab project name without the namespace. Null without a
             repository.
-        repository_id (None | Unset | UUID): The review's repository. Set only on a single-review read, and absent there
-            when the review names no repository.
-        repository_name (None | str | Unset): The repository's name within its owner. Absent when the review names no
-            repository.
-        repository_url (None | str | Unset): The repository on GitHub. Absent when the deployment's web base
-             cannot be joined with the stored name.
+        repository_url (None | str | Unset): Repository or project link on its recorded host, including self-managed
+            GitLab. Null when no
+             web destination is available.
         requested_by (ActorView | None | Unset): Who asked for this review, for the reviews a person asked for: the
              run-now button, a rerun, a pull request `review` command, or local
              changes and pushed commits sent from the CLI or an editor. Absent on
              automatic reviews, and on reviews recorded before requesters were.
-        review_comment_url (None | str | Unset): The pull request review Proofline submitted for this review. Null when
-             it submitted none.
+        review_comment_url (None | str | Unset): Link to the pull request review Proofline submitted on GitHub. Null for
+            GitLab or when no
+             GitHub review link is available.
+        review_cost_microcredits (int | None | Unset): The review work within the total, excluding the separately billed
+            PR
+             walkthrough. Visible to the same callers as the total.
         review_retracted_at (datetime.datetime | None | Unset): When a submitted pull request review was marked
             retracted, a marker
              only older versions set. Null otherwise.
-        run_number (int | None | Unset): One-based, append-only ordinal within one repository pull request.
+        run_number (int | None | Unset): One-based run number for this pull request or merge request in its repository.
+             A rerun gets a new number. Null for an unnumbered review.
         run_progress (None | RunProgress | Unset): Where an unfinished review's runs stand: running, queued for a
             worker,
              waiting for a scheduled step, or due again after an attempt that did
@@ -241,6 +280,10 @@ class CustomerReviewDetail:
              actor. Null otherwise.
         stopped_from (None | str | Unset): Where the review was stopped: `PROOFLINE` or `PULL_REQUEST`. Null unless
              the stop recorded it.
+        submitted_reviews (list[SubmittedReview] | Unset): Every distinct review Proofline submitted on the GitHub pull
+            request for this
+             run, including the early code publisher's, oldest first. Absent when it
+             submitted none.
         superseded_by_review_id (None | Unset | UUID): The newer review that superseded this one. Null when none did or
             the
              caller cannot see it.
@@ -248,10 +291,59 @@ class CustomerReviewDetail:
             `HOOK_PRE_COMMIT` or
              `HOOK_PRE_PUSH`. Null for any other review, and for a patch review
              requested without naming a hook.
-        walkthrough (None | Unset | WalkthroughView): The reviewed head's changed files in reading groups, with a line
-            per
-             file. Absent until the walkthrough is stored, and for a review that
-             has none.
+        walkthrough (None | Unset | WalkthroughView): The reviewed head's changed files grouped for reading, with a line
+             per file. These are not the walkthrough's parts: `has_walkthrough`
+             says whether the review has a walkthrough, and `get_walkthrough`
+             reads its parts. Absent until the groups are stored, and for a review
+             that has none.
+        change_url (None | str | Unset): Link to the pull request or merge request on the recorded host. Use this link
+            for either
+             provider. Null when the review has no linkable change.
+        source_provider (None | str | Unset): Source provider of the repository. For `PULL_REQUEST`, `github` means a
+            pull request and
+             `gitlab` a merge request. Legacy GitHub repositories report `github`. Null without a
+             recorded repository.
+        model_budget_bounds (list[ModelBudgetBound] | Unset): The distinct bounds the review's `MODEL_BUDGET_EXHAUSTED`
+            causes
+             recorded, in name order: who controls the model limit that stopped
+             it. Absent when it counts no such cause or none recorded a bound; no
+             bound is inferred from status prose.
+        review_posture (None | ReviewPosture | Unset): The depth the run's code assessment recorded on its allocation:
+            Standard
+             (`STANDARD`) or Deep (`DEEP`). `QUICK` is a legacy recorded value.
+             If the run allocated more than once, this field reports the deepest
+             recorded depth. An Ultra Deep run reports `DEEP`.
+             Absent when the run recorded no allocation, such as a run that has
+             not allocated yet or one without a code assessment.
+        comment_guidance (list[RecordedCommentGuidance] | Unset): The same-repository review comments the code
+            assessment's orientation
+             recorded as candidate guidance, in recorded order, each with a link to
+             the comment on GitHub while its source is still available. It lists
+             recorded inputs and does not say that a comment informed a finding.
+             Absent when the code assessment recorded none.
+        environment_coverage (Literal['CHECKED'] | Literal['NOT_CHECKED'] | Literal['UNKNOWN'] | None | Unset): Review-
+            wide environment coverage, from the review's recorded selection
+             and qualified customer-visible environment checks. Older servers may omit it.
+        line_counts (None | ReviewDiffStats | Unset): Line totals from the listed review's complete pinned comparison.
+        canonical_run_address_matches (bool | None | Unset): Whether the review's numbered run address
+            (`repository_name`,
+             `pull_request_number` and `run_number`) names this review, as the run
+             read resolves it. A client that read the review by its identifier can
+             then open the run's address without reading the run to compare. False
+             when the address names another review, several or none. Null on every
+             read but the one by review identifier, and for a review with no
+             numbered run address.
+        has_step_walkthrough (bool | None | Unset): Whether this pull request review recorded a walkthrough attempt at
+             its pinned head, in either the older stepped form or the form the
+             review writes, including an attempt that wrote none. Use
+             `has_walkthrough` to learn whether a walkthrough is stored.
+        has_walkthrough (bool | None | Unset): Whether this pull request review has a stored walkthrough at its
+             pinned head, written by the review itself or in the older stepped
+             form. `get_walkthrough` reads it. Absent for other review kinds.
+        source_provider_host (None | str | Unset): Host the repository is recorded on: `github.com`, a GitHub Enterprise
+            Server host or a
+             GitLab host. Pair it with `source_provider` for provider wording and links. Null when no
+             host is recorded.
     """
 
     actions: ReviewActions
@@ -283,7 +375,16 @@ class CustomerReviewDetail:
     cost_funding: None | ReviewCostFunding | Unset = UNSET
     cost_microcredits: int | None | Unset = UNSET
     counted_incomplete_causes: (
-        list[IncompleteCauseType0 | Literal["OUT_OF_CREDITS"] | Literal["UNKNOWN"]] | Unset
+        list[
+            IncompleteCauseType0
+            | Literal["CHANGED_LINES_UNREAD"]
+            | Literal["GITHUB_REFUSED"]
+            | Literal["OUT_OF_CREDITS"]
+            | Literal["SPEND_LIMIT_REACHED"]
+            | Literal["UNKNOWN"]
+            | str
+        ]
+        | Unset
     ) = UNSET
     current_head_commit_sha: None | str | Unset = UNSET
     deep_review_escalation: DeepReviewEscalation | None | Unset = UNSET
@@ -293,7 +394,7 @@ class CustomerReviewDetail:
     head_commit_sha: None | str | Unset = UNSET
     head_commit_url: None | str | Unset = UNSET
     head_ref: None | str | Unset = UNSET
-    incomplete_causes: list[IncompleteCauseType0 | Literal["UNKNOWN"]] | Unset = UNSET
+    incomplete_causes: list[IncompleteCauseType0 | Literal["UNKNOWN"] | str] | Unset = UNSET
     investigation_findings: list[ReviewInvestigationFinding] | Unset = UNSET
     is_deep_review: bool | Unset = UNSET
     linked_issues: LinkedIssueCapture | None | Unset = UNSET
@@ -322,15 +423,30 @@ class CustomerReviewDetail:
     repository_url: None | str | Unset = UNSET
     requested_by: ActorView | None | Unset = UNSET
     review_comment_url: None | str | Unset = UNSET
+    review_cost_microcredits: int | None | Unset = UNSET
     review_retracted_at: datetime.datetime | None | Unset = UNSET
     run_number: int | None | Unset = UNSET
     run_progress: None | RunProgress | Unset = UNSET
     stopped_at: datetime.datetime | None | Unset = UNSET
     stopped_by: ActorView | None | Unset = UNSET
     stopped_from: None | str | Unset = UNSET
+    submitted_reviews: list[SubmittedReview] | Unset = UNSET
     superseded_by_review_id: None | Unset | UUID = UNSET
     trigger_source: None | PatchTriggerSource | Unset = UNSET
     walkthrough: None | Unset | WalkthroughView = UNSET
+    change_url: None | str | Unset = UNSET
+    source_provider: None | str | Unset = UNSET
+    model_budget_bounds: list[ModelBudgetBound] | Unset = UNSET
+    review_posture: None | ReviewPosture | Unset = UNSET
+    comment_guidance: list[RecordedCommentGuidance] | Unset = UNSET
+    environment_coverage: (
+        Literal["CHECKED"] | Literal["NOT_CHECKED"] | Literal["UNKNOWN"] | None | Unset
+    ) = UNSET
+    line_counts: None | ReviewDiffStats | Unset = UNSET
+    canonical_run_address_matches: bool | None | Unset = UNSET
+    has_step_walkthrough: bool | None | Unset = UNSET
+    has_walkthrough: bool | None | Unset = UNSET
+    source_provider_host: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -478,12 +594,27 @@ class CustomerReviewDetail:
             cost_microcredits = self.cost_microcredits
 
         counted_incomplete_causes: (
-            list[Literal["OUT_OF_CREDITS"] | Literal["UNKNOWN"] | str] | Unset
+            list[
+                Literal["CHANGED_LINES_UNREAD"]
+                | Literal["GITHUB_REFUSED"]
+                | Literal["OUT_OF_CREDITS"]
+                | Literal["SPEND_LIMIT_REACHED"]
+                | Literal["UNKNOWN"]
+                | str
+            ]
+            | Unset
         ) = UNSET
         if not isinstance(self.counted_incomplete_causes, Unset):
             counted_incomplete_causes = []
             for counted_incomplete_causes_item_data in self.counted_incomplete_causes:
-                counted_incomplete_causes_item: Literal["OUT_OF_CREDITS"] | Literal["UNKNOWN"] | str
+                counted_incomplete_causes_item: (
+                    Literal["CHANGED_LINES_UNREAD"]
+                    | Literal["GITHUB_REFUSED"]
+                    | Literal["OUT_OF_CREDITS"]
+                    | Literal["SPEND_LIMIT_REACHED"]
+                    | Literal["UNKNOWN"]
+                    | str
+                )
                 if isinstance(counted_incomplete_causes_item_data, IncompleteCauseType0):
                     counted_incomplete_causes_item = counted_incomplete_causes_item_data.value
                 else:
@@ -732,6 +863,12 @@ class CustomerReviewDetail:
         else:
             review_comment_url = self.review_comment_url
 
+        review_cost_microcredits: int | None | Unset
+        if isinstance(self.review_cost_microcredits, Unset):
+            review_cost_microcredits = UNSET
+        else:
+            review_cost_microcredits = self.review_cost_microcredits
+
         review_retracted_at: None | str | Unset
         if isinstance(self.review_retracted_at, Unset):
             review_retracted_at = UNSET
@@ -776,6 +913,13 @@ class CustomerReviewDetail:
         else:
             stopped_from = self.stopped_from
 
+        submitted_reviews: list[dict[str, Any]] | Unset = UNSET
+        if not isinstance(self.submitted_reviews, Unset):
+            submitted_reviews = []
+            for submitted_reviews_item_data in self.submitted_reviews:
+                submitted_reviews_item = submitted_reviews_item_data.to_dict()
+                submitted_reviews.append(submitted_reviews_item)
+
         superseded_by_review_id: None | str | Unset
         if isinstance(self.superseded_by_review_id, Unset):
             superseded_by_review_id = UNSET
@@ -799,6 +943,80 @@ class CustomerReviewDetail:
             walkthrough = self.walkthrough.to_dict()
         else:
             walkthrough = self.walkthrough
+
+        change_url: None | str | Unset
+        if isinstance(self.change_url, Unset):
+            change_url = UNSET
+        else:
+            change_url = self.change_url
+
+        source_provider: None | str | Unset
+        if isinstance(self.source_provider, Unset):
+            source_provider = UNSET
+        else:
+            source_provider = self.source_provider
+
+        model_budget_bounds: list[str] | Unset = UNSET
+        if not isinstance(self.model_budget_bounds, Unset):
+            model_budget_bounds = []
+            for model_budget_bounds_item_data in self.model_budget_bounds:
+                model_budget_bounds_item = model_budget_bounds_item_data.value
+                model_budget_bounds.append(model_budget_bounds_item)
+
+        review_posture: None | str | Unset
+        if isinstance(self.review_posture, Unset):
+            review_posture = UNSET
+        elif isinstance(self.review_posture, ReviewPosture):
+            review_posture = self.review_posture.value
+        else:
+            review_posture = self.review_posture
+
+        comment_guidance: list[dict[str, Any]] | Unset = UNSET
+        if not isinstance(self.comment_guidance, Unset):
+            comment_guidance = []
+            for comment_guidance_item_data in self.comment_guidance:
+                comment_guidance_item = comment_guidance_item_data.to_dict()
+                comment_guidance.append(comment_guidance_item)
+
+        environment_coverage: (
+            Literal["CHECKED"] | Literal["NOT_CHECKED"] | Literal["UNKNOWN"] | None | Unset
+        )
+        if isinstance(self.environment_coverage, Unset):
+            environment_coverage = UNSET
+        else:
+            environment_coverage = self.environment_coverage
+
+        line_counts: dict[str, Any] | None | Unset
+        if isinstance(self.line_counts, Unset):
+            line_counts = UNSET
+        elif isinstance(self.line_counts, ReviewDiffStats):
+            line_counts = self.line_counts.to_dict()
+        else:
+            line_counts = self.line_counts
+
+        canonical_run_address_matches: bool | None | Unset
+        if isinstance(self.canonical_run_address_matches, Unset):
+            canonical_run_address_matches = UNSET
+        else:
+            canonical_run_address_matches = self.canonical_run_address_matches
+
+        has_step_walkthrough: bool | None | Unset
+        if isinstance(self.has_step_walkthrough, Unset):
+            has_step_walkthrough = UNSET
+        else:
+            has_step_walkthrough = self.has_step_walkthrough
+
+        has_walkthrough: bool | None | Unset
+        if isinstance(self.has_walkthrough, Unset):
+            has_walkthrough = UNSET
+        else:
+            has_walkthrough = self.has_walkthrough
+
+        source_provider_host: None | str | Unset
+        if isinstance(self.source_provider_host, Unset):
+            source_provider_host = UNSET
+        else:
+            source_provider_host = self.source_provider_host
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -923,6 +1141,8 @@ class CustomerReviewDetail:
             field_dict["requested_by"] = requested_by
         if review_comment_url is not UNSET:
             field_dict["review_comment_url"] = review_comment_url
+        if review_cost_microcredits is not UNSET:
+            field_dict["review_cost_microcredits"] = review_cost_microcredits
         if review_retracted_at is not UNSET:
             field_dict["review_retracted_at"] = review_retracted_at
         if run_number is not UNSET:
@@ -935,12 +1155,36 @@ class CustomerReviewDetail:
             field_dict["stopped_by"] = stopped_by
         if stopped_from is not UNSET:
             field_dict["stopped_from"] = stopped_from
+        if submitted_reviews is not UNSET:
+            field_dict["submitted_reviews"] = submitted_reviews
         if superseded_by_review_id is not UNSET:
             field_dict["superseded_by_review_id"] = superseded_by_review_id
         if trigger_source is not UNSET:
             field_dict["trigger_source"] = trigger_source
         if walkthrough is not UNSET:
             field_dict["walkthrough"] = walkthrough
+        if change_url is not UNSET:
+            field_dict["change_url"] = change_url
+        if source_provider is not UNSET:
+            field_dict["source_provider"] = source_provider
+        if model_budget_bounds is not UNSET:
+            field_dict["model_budget_bounds"] = model_budget_bounds
+        if review_posture is not UNSET:
+            field_dict["review_posture"] = review_posture
+        if comment_guidance is not UNSET:
+            field_dict["comment_guidance"] = comment_guidance
+        if environment_coverage is not UNSET:
+            field_dict["environment_coverage"] = environment_coverage
+        if line_counts is not UNSET:
+            field_dict["line_counts"] = line_counts
+        if canonical_run_address_matches is not UNSET:
+            field_dict["canonical_run_address_matches"] = canonical_run_address_matches
+        if has_step_walkthrough is not UNSET:
+            field_dict["has_step_walkthrough"] = has_step_walkthrough
+        if has_walkthrough is not UNSET:
+            field_dict["has_walkthrough"] = has_walkthrough
+        if source_provider_host is not UNSET:
+            field_dict["source_provider_host"] = source_provider_host
 
         return field_dict
 
@@ -958,6 +1202,7 @@ class CustomerReviewDetail:
         from ..models.open_items_view import OpenItemsView  # noqa: PLC0415
         from ..models.provider_wait import ProviderWait  # noqa: PLC0415
         from ..models.pull_request_merge_gate import PullRequestMergeGate  # noqa: PLC0415
+        from ..models.recorded_comment_guidance import RecordedCommentGuidance  # noqa: PLC0415
         from ..models.refresh_view import RefreshView  # noqa: PLC0415
         from ..models.related_review import RelatedReview  # noqa: PLC0415
         from ..models.review_actions import ReviewActions  # noqa: PLC0415
@@ -967,6 +1212,7 @@ class CustomerReviewDetail:
         from ..models.review_open_items import ReviewOpenItems  # noqa: PLC0415
         from ..models.run_progress import RunProgress  # noqa: PLC0415
         from ..models.subject_view import SubjectView  # noqa: PLC0415
+        from ..models.submitted_review import SubmittedReview  # noqa: PLC0415
         from ..models.walkthrough_view import WalkthroughView  # noqa: PLC0415
 
         d = dict(src_dict)
@@ -1176,7 +1422,16 @@ class CustomerReviewDetail:
 
         _counted_incomplete_causes = d.pop("counted_incomplete_causes", UNSET)
         counted_incomplete_causes: (
-            list[IncompleteCauseType0 | Literal["OUT_OF_CREDITS"] | Literal["UNKNOWN"]] | Unset
+            list[
+                IncompleteCauseType0
+                | Literal["CHANGED_LINES_UNREAD"]
+                | Literal["GITHUB_REFUSED"]
+                | Literal["OUT_OF_CREDITS"]
+                | Literal["SPEND_LIMIT_REACHED"]
+                | Literal["UNKNOWN"]
+                | str
+            ]
+            | Unset
         ) = UNSET
         if _counted_incomplete_causes is not UNSET:
             counted_incomplete_causes = []
@@ -1184,7 +1439,15 @@ class CustomerReviewDetail:
 
                 def _parse_counted_incomplete_causes_item(
                     data: object,
-                ) -> IncompleteCauseType0 | Literal["OUT_OF_CREDITS"] | Literal["UNKNOWN"]:
+                ) -> (
+                    IncompleteCauseType0
+                    | Literal["CHANGED_LINES_UNREAD"]
+                    | Literal["GITHUB_REFUSED"]
+                    | Literal["OUT_OF_CREDITS"]
+                    | Literal["SPEND_LIMIT_REACHED"]
+                    | Literal["UNKNOWN"]
+                    | str
+                ):
                     try:
                         if not isinstance(data, str):
                             raise TypeError()
@@ -1204,16 +1467,68 @@ class CustomerReviewDetail:
                         return componentsschemas_incomplete_cause_type_1
                     except (TypeError, ValueError, AttributeError, KeyError):
                         pass
-                    if not (type(data) is str and data == "OUT_OF_CREDITS"):
-                        raise TypeError()
-                    componentsschemas_credit_refusal_cause_type_0 = cast(
-                        Literal["OUT_OF_CREDITS"], data
-                    )
-                    if componentsschemas_credit_refusal_cause_type_0 != "OUT_OF_CREDITS":
-                        raise ValueError(
-                            f"/components/schemas/CreditRefusalCause_type_0 must match const 'OUT_OF_CREDITS', got '{componentsschemas_credit_refusal_cause_type_0}'"
+                    try:
+                        if not (type(data) is str and data == "OUT_OF_CREDITS"):
+                            raise TypeError()
+                        componentsschemas_credit_refusal_cause_type_0 = cast(
+                            Literal["OUT_OF_CREDITS"], data
                         )
-                    return componentsschemas_credit_refusal_cause_type_0
+                        if componentsschemas_credit_refusal_cause_type_0 != "OUT_OF_CREDITS":
+                            raise ValueError(
+                                f"/components/schemas/CreditRefusalCause_type_0 must match const 'OUT_OF_CREDITS', got '{componentsschemas_credit_refusal_cause_type_0}'"
+                            )
+                        return componentsschemas_credit_refusal_cause_type_0
+                    except (TypeError, ValueError, AttributeError, KeyError):
+                        pass
+                    try:
+                        if not (type(data) is str and data == "SPEND_LIMIT_REACHED"):
+                            raise TypeError()
+                        componentsschemas_credit_refusal_cause_type_1 = cast(
+                            Literal["SPEND_LIMIT_REACHED"], data
+                        )
+                        if componentsschemas_credit_refusal_cause_type_1 != "SPEND_LIMIT_REACHED":
+                            raise ValueError(
+                                f"/components/schemas/CreditRefusalCause_type_1 must match const 'SPEND_LIMIT_REACHED', got '{componentsschemas_credit_refusal_cause_type_1}'"
+                            )
+                        return componentsschemas_credit_refusal_cause_type_1
+                    except (TypeError, ValueError, AttributeError, KeyError):
+                        pass
+                    try:
+                        if not (type(data) is str and data == "GITHUB_REFUSED"):
+                            raise TypeError()
+                        componentsschemas_installation_refusal_cause_type_0 = cast(
+                            Literal["GITHUB_REFUSED"], data
+                        )
+                        if componentsschemas_installation_refusal_cause_type_0 != "GITHUB_REFUSED":
+                            raise ValueError(
+                                f"/components/schemas/InstallationRefusalCause_type_0 must match const 'GITHUB_REFUSED', got '{componentsschemas_installation_refusal_cause_type_0}'"
+                            )
+                        return componentsschemas_installation_refusal_cause_type_0
+                    except (TypeError, ValueError, AttributeError, KeyError):
+                        pass
+                    try:
+                        if not (type(data) is str and data == "CHANGED_LINES_UNREAD"):
+                            raise TypeError()
+                        componentsschemas_unread_cause_type_0 = cast(
+                            Literal["CHANGED_LINES_UNREAD"], data
+                        )
+                        if componentsschemas_unread_cause_type_0 != "CHANGED_LINES_UNREAD":
+                            raise ValueError(
+                                f"/components/schemas/UnreadCause_type_0 must match const 'CHANGED_LINES_UNREAD', got '{componentsschemas_unread_cause_type_0}'"
+                            )
+                        return componentsschemas_unread_cause_type_0
+                    except (TypeError, ValueError, AttributeError, KeyError):
+                        pass
+                    return cast(
+                        IncompleteCauseType0
+                        | Literal["CHANGED_LINES_UNREAD"]
+                        | Literal["GITHUB_REFUSED"]
+                        | Literal["OUT_OF_CREDITS"]
+                        | Literal["SPEND_LIMIT_REACHED"]
+                        | Literal["UNKNOWN"]
+                        | str,
+                        data,
+                    )
 
                 counted_incomplete_causes_item = _parse_counted_incomplete_causes_item(
                     counted_incomplete_causes_item_data
@@ -1307,14 +1622,14 @@ class CustomerReviewDetail:
         head_ref = _parse_head_ref(d.pop("head_ref", UNSET))
 
         _incomplete_causes = d.pop("incomplete_causes", UNSET)
-        incomplete_causes: list[IncompleteCauseType0 | Literal["UNKNOWN"]] | Unset = UNSET
+        incomplete_causes: list[IncompleteCauseType0 | Literal["UNKNOWN"] | str] | Unset = UNSET
         if _incomplete_causes is not UNSET:
             incomplete_causes = []
             for incomplete_causes_item_data in _incomplete_causes:
 
                 def _parse_incomplete_causes_item(
                     data: object,
-                ) -> IncompleteCauseType0 | Literal["UNKNOWN"]:
+                ) -> IncompleteCauseType0 | Literal["UNKNOWN"] | str:
                     try:
                         if not isinstance(data, str):
                             raise TypeError()
@@ -1323,14 +1638,18 @@ class CustomerReviewDetail:
                         return componentsschemas_incomplete_cause_type_0
                     except (TypeError, ValueError, AttributeError, KeyError):
                         pass
-                    if not (type(data) is str and data == "UNKNOWN"):
-                        raise TypeError()
-                    componentsschemas_incomplete_cause_type_1 = cast(Literal["UNKNOWN"], data)
-                    if componentsschemas_incomplete_cause_type_1 != "UNKNOWN":
-                        raise ValueError(
-                            f"/components/schemas/IncompleteCause_type_1 must match const 'UNKNOWN', got '{componentsschemas_incomplete_cause_type_1}'"
-                        )
-                    return componentsschemas_incomplete_cause_type_1
+                    try:
+                        if not (type(data) is str and data == "UNKNOWN"):
+                            raise TypeError()
+                        componentsschemas_incomplete_cause_type_1 = cast(Literal["UNKNOWN"], data)
+                        if componentsschemas_incomplete_cause_type_1 != "UNKNOWN":
+                            raise ValueError(
+                                f"/components/schemas/IncompleteCause_type_1 must match const 'UNKNOWN', got '{componentsschemas_incomplete_cause_type_1}'"
+                            )
+                        return componentsschemas_incomplete_cause_type_1
+                    except (TypeError, ValueError, AttributeError, KeyError):
+                        pass
+                    return cast(IncompleteCauseType0 | Literal["UNKNOWN"] | str, data)
 
                 incomplete_causes_item = _parse_incomplete_causes_item(incomplete_causes_item_data)
 
@@ -1668,6 +1987,17 @@ class CustomerReviewDetail:
 
         review_comment_url = _parse_review_comment_url(d.pop("review_comment_url", UNSET))
 
+        def _parse_review_cost_microcredits(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        review_cost_microcredits = _parse_review_cost_microcredits(
+            d.pop("review_cost_microcredits", UNSET)
+        )
+
         def _parse_review_retracted_at(data: object) -> datetime.datetime | None | Unset:
             if data is None:
                 return data
@@ -1754,6 +2084,15 @@ class CustomerReviewDetail:
 
         stopped_from = _parse_stopped_from(d.pop("stopped_from", UNSET))
 
+        _submitted_reviews = d.pop("submitted_reviews", UNSET)
+        submitted_reviews: list[SubmittedReview] | Unset = UNSET
+        if _submitted_reviews is not UNSET:
+            submitted_reviews = []
+            for submitted_reviews_item_data in _submitted_reviews:
+                submitted_reviews_item = SubmittedReview.from_dict(submitted_reviews_item_data)
+
+                submitted_reviews.append(submitted_reviews_item)
+
         def _parse_superseded_by_review_id(data: object) -> None | Unset | UUID:
             if data is None:
                 return data
@@ -1806,6 +2145,163 @@ class CustomerReviewDetail:
             return cast(None | Unset | WalkthroughView, data)
 
         walkthrough = _parse_walkthrough(d.pop("walkthrough", UNSET))
+
+        def _parse_change_url(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        change_url = _parse_change_url(d.pop("change_url", UNSET))
+
+        def _parse_source_provider(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        source_provider = _parse_source_provider(d.pop("source_provider", UNSET))
+
+        _model_budget_bounds = d.pop("model_budget_bounds", UNSET)
+        model_budget_bounds: list[ModelBudgetBound] | Unset = UNSET
+        if _model_budget_bounds is not UNSET:
+            model_budget_bounds = []
+            for model_budget_bounds_item_data in _model_budget_bounds:
+                model_budget_bounds_item = ModelBudgetBound(model_budget_bounds_item_data)
+
+                model_budget_bounds.append(model_budget_bounds_item)
+
+        def _parse_review_posture(data: object) -> None | ReviewPosture | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                review_posture_type_0 = ReviewPosture(data)
+
+                return review_posture_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | ReviewPosture | Unset, data)
+
+        review_posture = _parse_review_posture(d.pop("review_posture", UNSET))
+
+        _comment_guidance = d.pop("comment_guidance", UNSET)
+        comment_guidance: list[RecordedCommentGuidance] | Unset = UNSET
+        if _comment_guidance is not UNSET:
+            comment_guidance = []
+            for comment_guidance_item_data in _comment_guidance:
+                comment_guidance_item = RecordedCommentGuidance.from_dict(
+                    comment_guidance_item_data
+                )
+
+                comment_guidance.append(comment_guidance_item)
+
+        def _parse_environment_coverage(
+            data: object,
+        ) -> Literal["CHECKED"] | Literal["NOT_CHECKED"] | Literal["UNKNOWN"] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not (type(data) is str and data == "CHECKED"):
+                    raise TypeError()
+                componentsschemas_environment_coverage_type_0 = cast(Literal["CHECKED"], data)
+                if componentsschemas_environment_coverage_type_0 != "CHECKED":
+                    raise ValueError(
+                        f"/components/schemas/EnvironmentCoverage_type_0 must match const 'CHECKED', got '{componentsschemas_environment_coverage_type_0}'"
+                    )
+                return componentsschemas_environment_coverage_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            try:
+                if not (type(data) is str and data == "NOT_CHECKED"):
+                    raise TypeError()
+                componentsschemas_environment_coverage_type_1 = cast(Literal["NOT_CHECKED"], data)
+                if componentsschemas_environment_coverage_type_1 != "NOT_CHECKED":
+                    raise ValueError(
+                        f"/components/schemas/EnvironmentCoverage_type_1 must match const 'NOT_CHECKED', got '{componentsschemas_environment_coverage_type_1}'"
+                    )
+                return componentsschemas_environment_coverage_type_1
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            try:
+                if not (type(data) is str and data == "UNKNOWN"):
+                    raise TypeError()
+                componentsschemas_environment_coverage_type_2 = cast(Literal["UNKNOWN"], data)
+                if componentsschemas_environment_coverage_type_2 != "UNKNOWN":
+                    raise ValueError(
+                        f"/components/schemas/EnvironmentCoverage_type_2 must match const 'UNKNOWN', got '{componentsschemas_environment_coverage_type_2}'"
+                    )
+                return componentsschemas_environment_coverage_type_2
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(
+                Literal["CHECKED"] | Literal["NOT_CHECKED"] | Literal["UNKNOWN"] | None | Unset,
+                data,
+            )
+
+        environment_coverage = _parse_environment_coverage(d.pop("environment_coverage", UNSET))
+
+        def _parse_line_counts(data: object) -> None | ReviewDiffStats | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                line_counts_type_0 = ReviewDiffStats.from_dict(data)
+
+                return line_counts_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | ReviewDiffStats | Unset, data)
+
+        line_counts = _parse_line_counts(d.pop("line_counts", UNSET))
+
+        def _parse_canonical_run_address_matches(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        canonical_run_address_matches = _parse_canonical_run_address_matches(
+            d.pop("canonical_run_address_matches", UNSET)
+        )
+
+        def _parse_has_step_walkthrough(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        has_step_walkthrough = _parse_has_step_walkthrough(d.pop("has_step_walkthrough", UNSET))
+
+        def _parse_has_walkthrough(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        has_walkthrough = _parse_has_walkthrough(d.pop("has_walkthrough", UNSET))
+
+        def _parse_source_provider_host(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        source_provider_host = _parse_source_provider_host(d.pop("source_provider_host", UNSET))
 
         customer_review_detail = cls(
             actions=actions,
@@ -1874,15 +2370,28 @@ class CustomerReviewDetail:
             repository_url=repository_url,
             requested_by=requested_by,
             review_comment_url=review_comment_url,
+            review_cost_microcredits=review_cost_microcredits,
             review_retracted_at=review_retracted_at,
             run_number=run_number,
             run_progress=run_progress,
             stopped_at=stopped_at,
             stopped_by=stopped_by,
             stopped_from=stopped_from,
+            submitted_reviews=submitted_reviews,
             superseded_by_review_id=superseded_by_review_id,
             trigger_source=trigger_source,
             walkthrough=walkthrough,
+            change_url=change_url,
+            source_provider=source_provider,
+            model_budget_bounds=model_budget_bounds,
+            review_posture=review_posture,
+            comment_guidance=comment_guidance,
+            environment_coverage=environment_coverage,
+            line_counts=line_counts,
+            canonical_run_address_matches=canonical_run_address_matches,
+            has_step_walkthrough=has_step_walkthrough,
+            has_walkthrough=has_walkthrough,
+            source_provider_host=source_provider_host,
         )
 
         customer_review_detail.additional_properties = d

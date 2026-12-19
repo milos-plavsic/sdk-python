@@ -98,6 +98,7 @@ jobs:
           import os
           import re
           import subprocess
+          import sys
           import urllib.request
           from pathlib import Path
 
@@ -522,26 +523,34 @@ jobs:
           set -euo pipefail
           REPORT="$RUNNER_TEMP/copilot-review/report.md"
           DIAGNOSTICS="$RUNNER_TEMP/copilot-review/diagnostics.log"
+          WORKSPACE_INPUT="$GITHUB_WORKSPACE/.copilot-review-input"
           PUBLIC_SCAN="$RUNNER_TEMP/public-review-scan"
           test -f "$REPORT" && [[ ! -L "$REPORT" ]]
           test -f "$DIAGNOSTICS" && [[ ! -L "$DIAGNOSTICS" ]]
+          test -f "$WORKSPACE_INPUT/context.json" && [[ ! -L "$WORKSPACE_INPUT/context.json" ]]
+          test -f "$WORKSPACE_INPUT/shards/coverage.json" && [[ ! -L "$WORKSPACE_INPUT/shards/coverage.json" ]]
+          test -d "$WORKSPACE_INPUT/shard-reports"
           mkdir -p "$PUBLIC_SCAN"
           cp -P "$REPORT" "$PUBLIC_SCAN/report.md"
           cp -P "$DIAGNOSTICS" "$PUBLIC_SCAN/diagnostics.log"
+          cp -P "$WORKSPACE_INPUT/context.json" "$PUBLIC_SCAN/context.json"
+          cp -P "$WORKSPACE_INPUT/shards/coverage.json" "$PUBLIC_SCAN/coverage.json"
+          cp -P "$RUNNER_TEMP/copilot-review/validated-coverage.json" "$PUBLIC_SCAN/validated-coverage.json"
+          cp -a "$WORKSPACE_INPUT/shard-reports" "$PUBLIC_SCAN/shard-reports"
           if [[ -n "$(find "$PUBLIC_SCAN" -type l -print -quit)" ]]; then
             echo "Symlinks in independent-review evidence are not eligible for scanning or upload." >&2
             exit 1
           fi
           if [[ -n "$(find "$PUBLIC_SCAN" -type f -size +200M -print -quit)" ]]; then
-            echo "Independent-review evidence exceeds the configured secret-scan size limit." >&2
+            echo "Independent-review evidence exceeds the configured per-file size limit." >&2
             exit 1
           fi
           if (cd "$RUNNER_TEMP" && env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 \
               --max-archive-depth 5 --max-decode-depth 3 --max-target-megabytes 200 \
               --timeout 120 "$PUBLIC_SCAN") > "$RUNNER_TEMP/gitleaks-review.log" 2>&1; then
-            echo "Secret scan passed for independent-review report and diagnostics."
+            echo "Secret scan passed for final report, all shard reports, coverage and diagnostics."
           else
-            echo "Potential secret detected, or secret scanner failed. Independent-review evidence will not be published." >&2
+            echo "Potential secret detected, or scanner failed. Review evidence will not be published." >&2
             exit 1
           fi
 
@@ -553,5 +562,9 @@ jobs:
           path: |
             ${{ runner.temp }}/copilot-review/report.md
             ${{ runner.temp }}/copilot-review/diagnostics.log
-          if-no-files-found: warn
+            ${{ runner.temp }}/copilot-review/validated-coverage.json
+            ${{ github.workspace }}/.copilot-review-input/context.json
+            ${{ github.workspace }}/.copilot-review-input/shards/coverage.json
+            ${{ github.workspace }}/.copilot-review-input/shard-reports/
+          if-no-files-found: error
           retention-days: 7

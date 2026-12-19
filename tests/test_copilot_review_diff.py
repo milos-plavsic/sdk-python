@@ -30,6 +30,7 @@ def make_git_diff(tmp_path: Path) -> tuple[bytes, list[dict[str, object]]]:
     (repo / "alpha.txt").write_text("new alpha\nsecond line\n", encoding="utf-8")
     (repo / "beta.txt").unlink()
     (repo / "gamma.txt").write_text("new gamma\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "-N", "gamma.txt"], check=True)
     diff = subprocess.run(
         ["git", "-C", str(repo), "diff", "--binary", "HEAD"],
         check=True,

@@ -77,7 +77,7 @@ jobs:
           SAMPLE_KEY="$(python3 -c 'import secrets; chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; print("".join(secrets.choice(chars) for _ in range(16)))')"
           printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
           set +e
-          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR" > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
+          (cd "$RUNNER_TEMP" && env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR") > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
           SMOKE_STATUS=$?
           set -e
           rm -rf "$SMOKE_DIR"
@@ -186,9 +186,9 @@ jobs:
             echo "A public evidence file exceeds the configured secret-scan size limit." >&2
             exit 1
           fi
-          if "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 \
+          if (cd "$RUNNER_TEMP" && env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 \
               --max-archive-depth 5 --max-decode-depth 3 --max-target-megabytes 200 \
-              --timeout 120 "$PUBLIC_SCAN" > "$RUNNER_TEMP/gitleaks-implementation.log" 2>&1; then
+              --timeout 120 "$PUBLIC_SCAN") > "$RUNNER_TEMP/gitleaks-implementation.log" 2>&1; then
             echo "Secret scan passed for implementation patch and agent report."
           else
             echo "Potential secret detected, or secret scanner failed. Public artifacts and publication are blocked." >&2
@@ -246,7 +246,7 @@ jobs:
           SAMPLE_KEY="$(python3 -c 'import secrets; chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; print("".join(secrets.choice(chars) for _ in range(16)))')"
           printf 'AWS_ACCESS_KEY_ID=AKIA%s\n' "$SAMPLE_KEY" > "$SMOKE_DIR/synthetic.env"
           set +e
-          "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR" > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
+          (cd "$RUNNER_TEMP" && env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 "$SMOKE_DIR") > "$RUNNER_TEMP/gitleaks-smoke.log" 2>&1
           SMOKE_STATUS=$?
           set -e
           rm -rf "$SMOKE_DIR"
@@ -325,9 +325,9 @@ jobs:
             echo "A public evidence file exceeds the configured secret-scan size limit." >&2
             exit 1
           fi
-          if "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 \
+          if (cd "$RUNNER_TEMP" && env -u GITLEAKS_CONFIG -u GITLEAKS_CONFIG_TOML "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 \
               --max-archive-depth 5 --max-decode-depth 3 --max-target-megabytes 200 \
-              --timeout 120 "$PUBLIC_SCAN" > "$RUNNER_TEMP/gitleaks-verification.log" 2>&1; then
+              --timeout 120 "$PUBLIC_SCAN") > "$RUNNER_TEMP/gitleaks-verification.log" 2>&1; then
             echo "Secret scan passed for verification logs and build outputs."
           else
             echo "Potential secret detected, or secret scanner failed. Verification evidence will not be published." >&2

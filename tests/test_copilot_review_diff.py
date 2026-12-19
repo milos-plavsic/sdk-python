@@ -118,7 +118,6 @@ def test_all_shard_reports_must_cover_exact_inventory(tmp_path: Path) -> None:
         validate_all_reports(output / "coverage.json", reports)
 
 
-
 def test_final_report_requires_exact_pinned_identity(tmp_path: Path) -> None:
     report = tmp_path / "final-review.md"
     head = "a" * 40

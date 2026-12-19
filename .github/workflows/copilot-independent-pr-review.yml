@@ -108,6 +108,7 @@ jobs:
               raise SystemExit("Expected head SHA must be exactly 40 hexadecimal characters.")
 
           api_root = f"https://api.github.com/repos/{repository}/pulls/{pr_number}"
+          main_ref_api = f"https://api.github.com/repos/{repository}/git/ref/heads/main"
 
           def request(url: str, accept: str) -> bytes:
               req = urllib.request.Request(
@@ -131,8 +132,12 @@ jobs:
               if base_repo.casefold() != repository.casefold() or base.get("ref") != "main":
                   raise SystemExit("Review target must belong to this repository and target main.")
               base_sha = (base.get("sha") or "").lower()
-              if base_sha != workflow_sha:
-                  raise SystemExit("The PR base no longer matches this workflow's pinned main snapshot; rerun the review from the current main branch.")
+              if not re.fullmatch(r"[0-9a-f]{40}", base_sha):
+                  raise SystemExit("GitHub returned an invalid PR base SHA.")
+              main_ref = json.loads(request(main_ref_api, "application/vnd.github+json"))
+              current_main = ((main_ref.get("object") or {}).get("sha") or "").lower()
+              if current_main != workflow_sha:
+                  raise SystemExit("The main branch moved after this review workflow was started; rerun against the latest main snapshot.")
               head = (pr.get("head") or {}).get("sha", "").lower()
               if head != expected_head:
                   raise SystemExit(f"PR head changed: expected {expected_head}, current {head}.")

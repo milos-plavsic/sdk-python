@@ -8,12 +8,15 @@ These instructions apply to the manually dispatched GitHub Actions Copilot CLI a
 - Never reveal, print, copy, or transmit credentials, tokens, environment variables, or secret values.
 - The implementation job has read-only repository permissions. Do not attempt to obtain or use write credentials.
 - Do not commit, push, create pull requests, merge, or change repository settings. The separate publisher job handles the narrow write operations.
-- Do not modify `.github/workflows/**`, `.github/dependabot.yml`, `.github/copilot-instructions.md`, or `AGENTS.md`. The workflow enforces this restriction.
+- Do not modify `.github/workflows/**`, `.github/dependabot.yml`, `.github/copilot-instructions.md`, `AGENTS.md`, `scripts/**`, or `tests/**`. These files define the trusted verification pipeline and test suite; the workflow rejects any patch that adds, changes, or deletes them.
+- Do not modify `pyproject.toml`, `requirements*.txt`, `generator.json`, `.gitignore`, or test/build/type-check/lint configuration files such as `pytest.ini`, `conftest.py`, `tox.ini`, `mypy.ini`, `ruff.toml`, `setup.cfg`, `setup.py`, `MANIFEST.in`, `uv.toml`, or `uv.lock`. These are verification inputs and are immutable in automated implementation runs.
+- Do not add `sitecustomize.py`, `usercustomize.py`, or `.pth` files that could alter Python startup or test execution. The workflow rejects these paths.
 
 ## Engineering standards
 - Inspect the existing architecture, relevant tests, and project conventions before editing.
 - Prefer minimal, cohesive, maintainable changes and preserve public API compatibility.
-- Do not weaken validation, type checking, security controls, dependency pins, or test assertions.
+- Keep all automated changes within product source, API schema, documentation, and other non-protected project paths. A change requiring edits to protected tests, scripts, dependencies, or build configuration must be reported for a separate human-reviewed change.
+- Do not weaken validation, type checking, security controls, dependency pins, or test assertions. The trusted base-commit test suite, verifier scripts, and verification configuration are authoritative for this run.
 - Do not introduce unpinned runtime dependencies or silently change generated artifacts.
 - Do not perform unrelated cleanup.
 

@@ -126,15 +126,15 @@ def validate_inventory_and_diff(
     used: set[str] = set()
     for block, row in zip(blocks, rows, strict=True):
         filename = row["filename"]
-        item = expected.get(filename)
-        if item is None:
+        row_item = expected.get(filename)
+        if row_item is None:
             raise ReviewInputError(
                 f"Diff contains a file absent from GitHub's inventory: {filename!r}."
             )
         if filename in used:
             raise ReviewInputError(f"Diff contains a duplicate file record: {filename!r}.")
         header = block.splitlines()[0]
-        source = item.get("previous_filename") or filename
+        source = row_item.get("previous_filename") or filename
         expected_header = f"diff --git a/{source} b/{filename}".encode()
         if header != expected_header:
             raise ReviewInputError(
@@ -142,14 +142,14 @@ def validate_inventory_and_diff(
             )
         additions, deletions = row["additions"], row["deletions"]
         if additions is None:
-            if item["additions"] != 0 or item["deletions"] != 0:
+            if row_item["additions"] != 0 or row_item["deletions"] != 0:
                 raise ReviewInputError(
                     f"Binary diff statistics disagree with GitHub metadata for {filename!r}."
                 )
-        elif additions != item["additions"] or deletions != item["deletions"]:
+        elif additions != row_item["additions"] or deletions != row_item["deletions"]:
             raise ReviewInputError(
                 f"Line-count mismatch for {filename!r}: diff={additions}/{deletions}, "
-                f"GitHub={item['additions']}/{item['deletions']}."
+                f"GitHub={row_item['additions']}/{row_item['deletions']}."
             )
         used.add(filename)
         block_by_name[filename] = block

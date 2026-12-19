@@ -178,6 +178,14 @@ jobs:
           mkdir -p "$PUBLIC_SCAN"
           cp "$RUNNER_TEMP/copilot.patch" "$PUBLIC_SCAN/copilot.patch"
           cp "$RUNNER_TEMP/copilot-report.md" "$PUBLIC_SCAN/copilot-report.md"
+          if [[ -n "$(find "$PUBLIC_SCAN" -type l -print -quit)" ]]; then
+            echo "Symlinks in public evidence are not eligible for scanning or upload." >&2
+            exit 1
+          fi
+          if [[ -n "$(find "$PUBLIC_SCAN" -type f -size +200M -print -quit)" ]]; then
+            echo "A public evidence file exceeds the configured secret-scan size limit." >&2
+            exit 1
+          fi
           if "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 \
               --max-archive-depth 5 --max-decode-depth 3 --max-target-megabytes 200 \
               --timeout 120 "$PUBLIC_SCAN" > "$RUNNER_TEMP/gitleaks-implementation.log" 2>&1; then
@@ -308,6 +316,14 @@ jobs:
           cp "$RUNNER_TEMP/publish-tree-verification.log" "$PUBLIC_SCAN/verification.log"
           if [[ -d "$RUNNER_TEMP/publish-tree-verification" ]]; then
             cp -a "$RUNNER_TEMP/publish-tree-verification/." "$PUBLIC_SCAN/"
+          fi
+          if [[ -n "$(find "$PUBLIC_SCAN" -type l -print -quit)" ]]; then
+            echo "Symlinks in public evidence are not eligible for scanning or upload." >&2
+            exit 1
+          fi
+          if [[ -n "$(find "$PUBLIC_SCAN" -type f -size +200M -print -quit)" ]]; then
+            echo "A public evidence file exceeds the configured secret-scan size limit." >&2
+            exit 1
           fi
           if "$RUNNER_TEMP/gitleaks" dir --no-banner --redact=100 --exit-code 97 \
               --max-archive-depth 5 --max-decode-depth 3 --max-target-megabytes 200 \

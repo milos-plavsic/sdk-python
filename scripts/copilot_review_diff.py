@@ -303,6 +303,9 @@ def main() -> None:
     build.add_argument("--max-files", type=int, default=20)
     build.add_argument("--max-bytes", type=int, default=600_000)
     build.add_argument("--max-file-bytes", type=int, default=4_000_000)
+    one = subparsers.add_parser("validate-shard")
+    one.add_argument("--report", type=Path, required=True)
+    one.add_argument("--manifest", type=Path, required=True)
     validate = subparsers.add_parser("validate")
     validate.add_argument("--coverage", type=Path, required=True)
     validate.add_argument("--reports-dir", type=Path, required=True)
@@ -321,6 +324,12 @@ def main() -> None:
                 max_file_bytes=args.max_file_bytes,
             )
             print(json.dumps(coverage, sort_keys=True))
+        elif args.command == "validate-shard":
+            manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+            if not isinstance(manifest.get("filenames"), list):
+                raise ReviewInputError("Shard manifest has no filename list.")
+            validate_shard_report(args.report, manifest["filenames"])
+            print(json.dumps({"validated_files": len(manifest["filenames"])}, sort_keys=True))
         else:
             print(json.dumps(validate_all_reports(args.coverage, args.reports_dir), sort_keys=True))
     except (OSError, json.JSONDecodeError, ReviewInputError) as exc:
